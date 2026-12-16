@@ -1,0 +1,30 @@
+{
+  "name": "glory-bible",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.5.1",
+    "jose": "^5.9.6",
+    "lucide-react": "^0.475.0",
+    "mongoose": "^8.9.5",
+    "next": "^15.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "recharts": "^2.15.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.20.0",
+    "eslint-config-next": "^15.2.0",
+    "postcss": "^8.5.1",
+    "tailwindcss": "^3.4.17"
+  }
+}

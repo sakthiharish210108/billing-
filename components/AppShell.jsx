@@ -1,0 +1,368 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  LayoutDashboard,
+  ReceiptIndianRupee,
+  GraduationCap,
+  Package,
+  Wallet,
+  ClipboardCheck,
+  ChevronDown,
+  Plus,
+  Menu,
+  X,
+  Tag,
+} from 'lucide-react';
+import { useToast } from '@/components/ToastContext';
+import ProfileMenu from '@/components/ProfileMenu';
+import BrandLogo from '@/components/BrandLogo';
+
+const NAV_ITEMS = [
+  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/billing', label: 'GST Billing', icon: ReceiptIndianRupee },
+  { href: '/students', label: 'Students', icon: GraduationCap },
+  { href: '/stock', label: 'Bible Shop Stock', icon: Package },
+  { href: '/expenses', label: 'Expenses', icon: Wallet },
+  { href: '/auditor', label: 'Auditor Hub', icon: ClipboardCheck },
+];
+
+export default function AppShell({ user, children, onCategoryCreated }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { showToast } = useToast();
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatType, setNewCatType] = useState('shop');
+  const [savingCat, setSavingCat] = useState(false);
+
+  const dropdownRef = useRef(null);
+  const isAdmin = user?.role === 'admin';
+
+  const loadCategories = useCallback(async () => {
+    try {
+      const res = await fetch('/api/categories');
+      if (!res.ok) return;
+      const data = await res.json();
+      setCategories(data.categories || []);
+    } catch {
+      // Ignore transient load error in topbar
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
+
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  async function handleSignOut() {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login');
+    router.refresh();
+  }
+
+  async function handleAddCategory(e) {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    setSavingCat(true);
+    try {
+      const res = await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newCatName.trim(), type: newCatType }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast({ type: 'error', message: data.error || 'Could not add category.' });
+        return;
+      }
+      showToast({
+        type: 'success',
+        message: `Category "${data.category.name}" added.`,
+      });
+      setNewCatName('');
+      setAddModalOpen(false);
+      await loadCategories();
+      if (onCategoryCreated) onCategoryCreated(data.category);
+    } catch {
+      showToast({ type: 'error', message: 'Failed to save category.' });
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
+  function handleSelectCategory(cat) {
+    setSelectedCategory(cat);
+    setDropdownOpen(false);
+    if (cat.type === 'shop') {
+      router.push(`/stock?categoryId=${cat._id}`);
+    } else if (cat.type === 'expense') {
+      router.push(`/expenses?category=${encodeURIComponent(cat.name)}`);
+    } else {
+      router.push('/students');
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex gb-shell-canvas">
+      {/* Desktop Sidebar */}
+      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col gb-sidebar shrink-0">
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-current/10">
+          <BrandLogo size="md" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold opacity-80 leading-tight">
+              Shop &amp; Student GST
+            </p>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                  active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-current/10 text-xs opacity-80">
+          <p className="font-semibold">Inclusive 18% GST Engine</p>
+          <p className="mt-0.5">CGST 9% + SGST 9% Auto-Split</p>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="no-print fixed inset-0 z-40 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/50"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative w-64 gb-sidebar flex flex-col z-50">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-current/10">
+              <BrandLogo size="sm" />
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="p-1 opacity-80 hover:opacity-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="flex-1 px-3 py-4 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                      active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Navigation Bar */}
+        <header className="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="lg:hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            {/* Dynamic Categories Dropdown */}
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((o) => !o)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 transition"
+              >
+                <Tag className="h-4 w-4 text-indigo-600" />
+                <span>
+                  {selectedCategory
+                    ? selectedCategory.name
+                    : `Categories (${categories.length})`}
+                </span>
+                <ChevronDown className="h-4 w-4 text-slate-400" />
+              </button>
+
+              {dropdownOpen && (
+                <div className="absolute left-0 mt-2 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl py-2 z-50">
+                  <div className="px-3.5 py-1.5 border-b border-slate-100 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      MongoDB Categories
+                    </span>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDropdownOpen(false);
+                          setAddModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Category
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-64 overflow-y-auto py-1">
+                    {categories.length === 0 ? (
+                      <p className="px-4 py-3 text-xs text-slate-500">
+                        No categories yet. Seed demo data or add one.
+                      </p>
+                    ) : (
+                      categories.map((cat) => (
+                        <button
+                          key={cat._id}
+                          type="button"
+                          onClick={() => handleSelectCategory(cat)}
+                          className="w-full px-4 py-2 text-left text-sm hover:bg-indigo-50 flex items-center justify-between transition"
+                        >
+                          <span className="font-medium text-slate-800">
+                            {cat.name}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase rounded-full px-2 py-0.5 bg-slate-100 text-slate-600">
+                            {cat.type}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(true)}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl gb-accent-btn px-3 py-2 text-xs font-bold shadow-sm transition"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Category
+              </button>
+            )}
+          </div>
+
+          {/* Top-Right Profile Section & Sign Out */}
+          <div className="flex items-center gap-2.5">
+            <ProfileMenu user={user} onSignOut={handleSignOut} />
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto gb-page-header">
+          {children}
+        </main>
+      </div>
+
+      {/* Add Category Modal */}
+      {addModalOpen && isAdmin && (
+        <div className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-slate-900">
+                Add Dynamic Category
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleAddCategory} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Category Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="e.g., Concordances, Youth Ministry"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Category Type
+                </label>
+                <select
+                  value={newCatType}
+                  onChange={(e) => setNewCatType(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+                >
+                  <option value="shop">Shop Inventory</option>
+                  <option value="course">Course / Student Fees</option>
+                  <option value="expense">Shop Expenses</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAddModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCat}
+                  className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-semibold disabled:opacity-60"
+                >
+                  {savingCat ? 'Saving...' : 'Save Category'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

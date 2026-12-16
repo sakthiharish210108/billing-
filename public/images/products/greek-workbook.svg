@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" width="800" height="560">
+  <defs>
+    <linearGradient id="linen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5f3ee"/>
+      <stop offset="100%" stop-color="#e5e9f0"/>
+    </linearGradient>
+    <filter id="bookShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#1e293b" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <rect width="800" height="560" fill="url(#linen)"/>
+  <g filter="url(#bookShadow)" transform="translate(105, 86)">
+    <!-- Outer Navy Binding -->
+    <rect x="0" y="0" width="590" height="388" rx="14" fill="#1e293b"/>
+    <!-- Left Page -->
+    <rect x="16" y="14" width="276" height="360" rx="6" fill="#fffdf8"/>
+    <!-- Right Page -->
+    <rect x="298" y="14" width="276" height="360" rx="6" fill="#fffef9"/>
+    <!-- Spine crease -->
+    <rect x="290" y="14" width="10" height="360" fill="#cbd5e1" opacity="0.5"/>
+    <!-- Left Page Content -->
+    <text x="42" y="54" fill="#312e81" font-family="Georgia, serif" font-size="18" font-weight="bold">Koine Greek Alphabet</text>
+    <line x1="42" y1="68" x2="262" y2="68" stroke="#c7d2fe" stroke-width="2"/>
+    <text x="48" y="114" fill="#0f766e" font-family="Georgia, serif" font-size="34" font-weight="bold">Α α  Β β  Γ γ</text>
+    <text x="48" y="160" fill="#334155" font-family="Georgia, serif" font-size="22">Λόγος · Χάρις · Ἀγάπη</text>
+    <g stroke="#e2e8f0" stroke-width="2">
+      <line x1="44" y1="198" x2="262" y2="198"/>
+      <line x1="44" y1="230" x2="262" y2="230"/>
+      <line x1="44" y1="262" x2="262" y2="262"/>
+      <line x1="44" y1="294" x2="262" y2="294"/>
+      <line x1="44" y1="326" x2="220" y2="326"/>
+    </g>
+    <!-- Right Page Content -->
+    <text x="324" y="54" fill="#312e81" font-family="Georgia, serif" font-size="18" font-weight="bold">NT Greek Workbook</text>
+    <line x1="324" y1="68" x2="546" y2="68" stroke="#c7d2fe" stroke-width="2"/>
+    <text x="326" y="102" fill="#475569" font-family="sans-serif" font-size="12" font-weight="bold">LESSON 1 — NOUN PARADIGMS</text>
+    <rect x="324" y="120" width="222" height="58" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="338" y="146" fill="#3730a3" font-family="Georgia, serif" font-size="16" font-weight="bold">Ἐν ἀρχῇ ἦν ὁ λόγος</text>
+    <text x="338" y="166" fill="#64748b" font-family="sans-serif" font-size="11">John 1:1 — Parsing Exercise</text>
+    <g stroke="#e2e8f0" stroke-width="2">
+      <line x1="324" y1="210" x2="546" y2="210"/>
+      <line x1="324" y1="242" x2="546" y2="242"/>
+      <line x1="324" y1="274" x2="546" y2="274"/>
+      <line x1="324" y1="306" x2="546" y2="306"/>
+      <line x1="324" y1="338" x2="490" y2="338"/>
+    </g>
+    <!-- Sleek Fountain Pen -->
+    <g transform="translate(490, 175) rotate(28)">
+      <rect x="0" y="0" width="16" height="170" rx="6" fill="#0f172a"/>
+      <rect x="2" y="42" width="12" height="6" fill="#d4af37"/>
+      <polygon points="2,170 14,170 8,194" fill="#d4af37"/>
+      <rect x="14" y="14" width="4" height="44" rx="2" fill="#d4af37"/>
+    </g>
+  </g>
+</svg>
