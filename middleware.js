@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AUTH_COOKIE_NAME, verifyAuthToken } from './lib/auth';
+import { AUTH_COOKIE_NAME, verifyAuthToken } from './lib/jwt';
 
 const PUBLIC_PATHS = ['/login'];
 
@@ -8,9 +8,11 @@ export async function middleware(request) {
 
   if (
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/images') ||
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/api/seed') ||
     pathname.startsWith('/api/health') ||
+    pathname.startsWith('/api/theme') ||
     pathname === '/favicon.ico'
   ) {
     return NextResponse.next();
@@ -35,5 +37,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|images|favicon.ico).*)'],
 };
