@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --gb-60: #f8fafc;
+  --gb-60-text: #0f172a;
+  --gb-60-muted: #64748b;
+  --gb-60-is-dark: 0;
+  --gb-30: #1e1b4b;
+  --gb-30-text: #f8fafc;
+  --gb-30-muted: #cbd5e1;
+  --gb-30-hover: rgba(255, 255, 255, 0.12);
+  --gb-30-border: rgba(255, 255, 255, 0.14);
+  --gb-10: #14b8a6;
+  --gb-10-text: #0f172a;
+}
+
+@layer base {
+  body {
+    background-color: var(--gb-60);
+    color: var(--gb-60-text);
+    @apply antialiased transition-colors duration-200;
+  }
+}
+
+.gb-shell-canvas {
+  background-color: var(--gb-60);
+  color: var(--gb-60-text);
+}
+
+.gb-page-header > div > div:first-child:not(.bg-white):not(.gb-secondary-surface) h2 {
+  color: var(--gb-60-text);
+}
+
+.gb-page-header > div > div:first-child:not(.bg-white):not(.gb-secondary-surface) p {
+  color: var(--gb-60-muted);
+}
+
+/* Keep white cards crisp and legible even when 60% canvas is dark */
+.gb-shell-canvas .bg-white {
+  color: #0f172a;
+}
+
+.gb-sidebar {
+  background-color: var(--gb-30);
+  color: var(--gb-30-text);
+  border-color: var(--gb-30-border);
+}
+
+.gb-sidebar-link {
+  color: var(--gb-30-muted);
+}
+
+.gb-sidebar-link:hover {
+  background-color: var(--gb-30-hover);
+  color: var(--gb-30-text);
+}
+
+.gb-sidebar-link-active {
+  background-color: var(--gb-10);
+  color: var(--gb-10-text);
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.18);
+}
+
+.gb-accent-btn {
+  background-color: var(--gb-10);
+  color: var(--gb-10-text);
+}
+
+.gb-accent-btn:hover {
+  filter: brightness(1.06);
+}
+
+.gb-secondary-surface {
+  background: linear-gradient(135deg, var(--gb-30) 0%, color-mix(in srgb, var(--gb-30) 78%, var(--gb-10) 22%) 100%);
+  color: var(--gb-30-text);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-only-container {
+    position: static !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .thermal-receipt {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    font-size: 11px !important;
+  }
+}
