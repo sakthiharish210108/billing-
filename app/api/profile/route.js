@@ -3,20 +3,31 @@ import bcrypt from 'bcryptjs';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
 import { AUTH_COOKIE_NAME, requireAuth, signAuthToken } from '@/lib/auth';
+import { normalizeDobToIso } from '@/lib/birthday';
 
 function serializeProfile(user) {
+  const roleLabel =
+    user.role === 'admin'
+      ? 'Founder & Shop Administrator'
+      : user.role === 'auditor'
+        ? 'Chartered GST Auditor'
+        : 'Customer & Billing Desk User';
+
   return {
     id: String(user._id),
     name: user.name,
     email: user.email,
     role: user.role,
     phone: user.phone || '',
-    designation:
-      user.designation ||
-      (user.role === 'admin' ? 'Shop & Institute Administrator' : 'External GST Auditor'),
+    dob: user.dob || '',
+    designation: user.designation || roleLabel,
     address: user.address || '',
     shopName: user.shopName || 'GLORY BIBLE',
-    gstin: user.gstin || '',
+    gstin: user.gstin || '33AABCG4829K1Z7',
+    upiId: user.upiId || 'glorybible@okaxis',
+    referenceId: user.referenceId || '',
+    emergencyContact: user.emergencyContact || '',
+    notes: user.notes || '',
     avatarUrl: user.avatarUrl || '',
     cloudinaryPublicId: user.cloudinaryPublicId || '',
     createdAt: user.createdAt,
@@ -59,6 +70,8 @@ export async function PUT(request) {
       user.name = String(body.name).trim();
     }
     if (body.phone !== undefined) user.phone = String(body.phone).trim();
+    if (body.dob !== undefined)
+      user.dob = normalizeDobToIso(String(body.dob).trim());
     if (body.designation !== undefined)
       user.designation = String(body.designation).trim();
     if (body.address !== undefined) user.address = String(body.address).trim();
@@ -66,6 +79,12 @@ export async function PUT(request) {
       user.shopName = String(body.shopName).trim();
     if (body.gstin !== undefined)
       user.gstin = String(body.gstin).trim().toUpperCase();
+    if (body.upiId !== undefined) user.upiId = String(body.upiId).trim();
+    if (body.referenceId !== undefined)
+      user.referenceId = String(body.referenceId).trim();
+    if (body.emergencyContact !== undefined)
+      user.emergencyContact = String(body.emergencyContact).trim();
+    if (body.notes !== undefined) user.notes = String(body.notes).trim();
     if (body.avatarUrl !== undefined)
       user.avatarUrl = String(body.avatarUrl).trim();
     if (body.cloudinaryPublicId !== undefined)

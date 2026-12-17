@@ -20,11 +20,16 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'auditor'],
-      default: 'auditor',
+      enum: ['admin', 'auditor', 'user'],
+      default: 'user',
       required: true,
     },
     phone: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    dob: {
       type: String,
       default: '',
       trim: true,
@@ -46,9 +51,29 @@ const userSchema = new mongoose.Schema(
     },
     gstin: {
       type: String,
-      default: '',
+      default: '33AABCG4829K1Z7',
       trim: true,
       uppercase: true,
+    },
+    upiId: {
+      type: String,
+      default: 'glorybible@okaxis',
+      trim: true,
+    },
+    referenceId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    emergencyContact: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    notes: {
+      type: String,
+      default: '',
+      trim: true,
     },
     avatarUrl: {
       type: String,

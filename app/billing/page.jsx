@@ -9,7 +9,11 @@ export default async function BillingPage({ searchParams }) {
   if (!session) redirect('/login');
 
   const params = await searchParams;
-  const studentId = params?.studentId ? String(params.studentId) : '';
+  const customerId = params?.customerId
+    ? String(params.customerId)
+    : params?.studentId
+      ? String(params.studentId)
+      : '';
 
-  return <BillingClient user={session} initialStudentId={studentId} />;
+  return <BillingClient user={session} initialCustomerId={customerId} />;
 }

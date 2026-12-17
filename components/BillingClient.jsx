@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  GraduationCap,
+  Users,
   ShoppingBag,
   Plus,
   Minus,
@@ -21,25 +21,19 @@ import { calculateInclusiveGst, formatDateIN, formatINR } from '@/lib/gst';
 
 const PAYMENT_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
 
-export default function BillingClient({ user, initialStudentId = '' }) {
+export default function BillingClient({ user, initialCustomerId = '' }) {
   const { showToast } = useToast();
-  const isAdmin = user?.role === 'admin';
+  const canBill = user?.role === 'admin' || user?.role === 'user';
 
-  const [tab, setTab] = useState('student'); // 'student' | 'shop'
-  const [students, setStudents] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(initialCustomerId);
   const [products, setProducts] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [activeInvoice, setActiveInvoice] = useState(null);
 
-  // Student bill state
-  const [selectedStudentId, setSelectedStudentId] = useState(initialStudentId);
-  const [paidAmount, setPaidAmount] = useState('10000');
-  const [studentPaymentMode, setStudentPaymentMode] = useState('UPI');
-  const [studentRefId, setStudentRefId] = useState('');
-
-  // Shop bill state
+  // Shop & customer bill state
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
@@ -63,55 +57,57 @@ export default function BillingClient({ user, initialStudentId = '' }) {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [sRes, pRes, iRes] = await Promise.all([
-        fetch('/api/students'),
+      const [cRes, pRes, iRes] = await Promise.all([
+        fetch('/api/customers'),
         fetch('/api/products'),
         fetch('/api/invoices'),
       ]);
-      const [sJson, pJson, iJson] = await Promise.all([
-        sRes.json(),
+      const [cJson, pJson, iJson] = await Promise.all([
+        cRes.json(),
         pRes.json(),
         iRes.json(),
       ]);
 
-      const loadedStudents = sJson.students || [];
-      setStudents(loadedStudents);
+      const loadedCustomers = cJson.customers || [];
+      setCustomers(loadedCustomers);
       setProducts(pJson.products || []);
       setInvoices(iJson.invoices || []);
 
-      if (!selectedStudentId && loadedStudents.length > 0) {
-        const withBalance =
-          loadedStudents.find((st) => st.balance > 0) || loadedStudents[0];
-        setSelectedStudentId(withBalance._id);
+      if (initialCustomerId) {
+        const pre = loadedCustomers.find((c) => c._id === initialCustomerId);
+        if (pre) {
+          setSelectedCustomerId(pre._id);
+          setCustomerName(pre.name || '');
+          setCustomerPhone(pre.phone || '');
+          setCustomerAddress(pre.address || '');
+        }
       }
     } catch {
       showToast({ type: 'error', message: 'Failed to load billing data.' });
     } finally {
       setLoading(false);
     }
-  }, [selectedStudentId, showToast]);
+  }, [initialCustomerId, showToast]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const selectedStudent = useMemo(
-    () => students.find((s) => s._id === selectedStudentId) || null,
-    [students, selectedStudentId]
-  );
-
-  const studentGst = useMemo(
-    () => calculateInclusiveGst(paidAmount),
-    [paidAmount]
-  );
-
-  const newStudentBalance = useMemo(() => {
-    if (!selectedStudent) return 0;
-    return Math.max(
-      0,
-      Number((selectedStudent.balance - studentGst.paidAmount).toFixed(2))
-    );
-  }, [selectedStudent, studentGst.paidAmount]);
+  function handleSelectCustomer(id) {
+    setSelectedCustomerId(id);
+    if (!id) {
+      setCustomerName('');
+      setCustomerPhone('');
+      setCustomerAddress('');
+      return;
+    }
+    const found = customers.find((c) => c._id === id);
+    if (found) {
+      setCustomerName(found.name || '');
+      setCustomerPhone(found.phone || '');
+      setCustomerAddress(found.address || '');
+    }
+  }
 
   const shopGrossTotal = useMemo(
     () =>
@@ -226,54 +222,9 @@ export default function BillingClient({ user, initialStudentId = '' }) {
     );
   }
 
-  async function handleStudentSubmit(e) {
-    e.preventDefault();
-    if (!isAdmin) return;
-    if (!selectedStudent) {
-      showToast({ type: 'error', message: 'Select a student first.' });
-      return;
-    }
-    if (studentGst.paidAmount <= 0) {
-      showToast({ type: 'error', message: 'Enter a valid payment amount.' });
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await fetch('/api/invoices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          billType: 'student',
-          studentId: selectedStudent._id,
-          paidAmount: studentGst.paidAmount,
-          paymentMode: studentPaymentMode,
-          referenceId: studentRefId.trim(),
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        showToast({ type: 'error', message: json.error || 'Billing failed.' });
-        return;
-      }
-
-      showToast({
-        type: 'success',
-        message: `Invoice ${json.invoice.invoiceNo} generated!`,
-      });
-      setStudentRefId('');
-      setActiveInvoice(json.invoice);
-      await loadData();
-    } catch {
-      showToast({ type: 'error', message: 'Failed to generate invoice.' });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   async function handleShopSubmit(e) {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canBill) return;
     if (cart.length === 0) {
       showToast({ type: 'error', message: 'Add at least one item to bill.' });
       return;
@@ -286,6 +237,7 @@ export default function BillingClient({ user, initialStudentId = '' }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           billType: 'shop',
+          customerId: selectedCustomerId || undefined,
           customerName: customerName.trim() || 'Walk-in Customer',
           phone: customerPhone.trim(),
           address: customerAddress.trim(),
@@ -302,9 +254,10 @@ export default function BillingClient({ user, initialStudentId = '' }) {
 
       showToast({
         type: 'success',
-        message: `Shop Invoice ${json.invoice.invoiceNo} created & stock deducted!`,
+        message: `Invoice ${json.invoice.invoiceNo} created & stock deducted!`,
       });
       setCart([]);
+      setSelectedCustomerId('');
       setCustomerName('');
       setCustomerPhone('');
       setCustomerAddress('');
@@ -324,243 +277,27 @@ export default function BillingClient({ user, initialStudentId = '' }) {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-slate-900">
-              GST Billing & Receipts
+              Customer & Shop GST Billing
             </h2>
             <p className="text-sm text-slate-500">
-              Inclusive 18% GST auto-split (CGST 9% + SGST 9%) with sequential invoices
+              Inclusive 18% GST auto-split (CGST 9% + SGST 9%) with sequential invoices & stock deduction
             </p>
           </div>
 
-          <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setTab('student')}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition ${
-                tab === 'student'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <GraduationCap className="h-4 w-4" />
-              Student Fee Bill
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('shop')}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold transition ${
-                tab === 'shop'
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <ShoppingBag className="h-4 w-4" />
-              Shop Product Bill
-            </button>
+          <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-3.5 py-2 shadow-sm text-xs font-semibold text-teal-800">
+            <ShoppingBag className="h-4 w-4 text-teal-600" />
+            GLORY BIBLE POS Counter
           </div>
         </div>
 
-        {!isAdmin && (
+        {!canBill && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-amber-900 font-medium">
             <Lock className="h-4 w-4 shrink-0 text-amber-700" />
-            Read-only Auditor access: You can inspect and print existing GST invoices below, but creating new bills is restricted to Admin.
+            Read-only Auditor access: You can inspect and print existing GST invoices below, but creating new bills is restricted to Admin and Desk Users.
           </div>
         )}
 
-        {/* Billing Form Area */}
-        {isAdmin && tab === 'student' && (
-          <form
-            onSubmit={handleStudentSubmit}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-6"
-          >
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Select Student
-                </label>
-                <select
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
-                >
-                  <option value="">-- Choose a student --</option>
-                  {students.map((st) => (
-                    <option key={st._id} value={st._id}>
-                      {st.name} — {st.course} (Balance: {formatINR(st.balance)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {selectedStudent && (
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div>
-                    <p className="text-slate-400 font-medium">Phone</p>
-                    <p className="font-semibold text-slate-800 mt-0.5">
-                      {selectedStudent.phone}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-400 font-medium">Total Fees</p>
-                    <p className="font-semibold text-slate-800 mt-0.5">
-                      {formatINR(selectedStudent.totalFees)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-400 font-medium">Discount</p>
-                    <p className="font-semibold text-emerald-700 mt-0.5">
-                      {formatINR(selectedStudent.discount)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-400 font-medium">Remaining Balance</p>
-                    <p className="font-bold text-rose-700 mt-0.5">
-                      {formatINR(selectedStudent.balance)}
-                    </p>
-                  </div>
-                  <div className="col-span-2 sm:col-span-4 pt-1 border-t border-slate-200 flex flex-wrap justify-between gap-2 text-slate-600">
-                    <span>
-                      Course: <strong className="text-slate-800">{selectedStudent.course}</strong>
-                    </span>
-                    <span>
-                      Already Paid: <strong className="text-indigo-700">{formatINR(selectedStudent.totalPaid)}</strong>
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Installment Payment Amount (₹)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1"
-                    required
-                    value={paidAmount}
-                    onChange={(e) => setPaidAmount(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
-                  />
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {[1000, 5000, 10000].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setPaidAmount(String(preset))}
-                        className="rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
-                      >
-                        {formatINR(preset, { compact: true })}
-                      </button>
-                    ))}
-                    {selectedStudent && selectedStudent.balance > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPaidAmount(String(selectedStudent.balance))
-                        }
-                        className="rounded-lg bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 text-[11px] font-semibold text-indigo-700"
-                      >
-                        Full Balance
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Payment Mode
-                  </label>
-                  <select
-                    value={studentPaymentMode}
-                    onChange={(e) => setStudentPaymentMode(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
-                  >
-                    {PAYMENT_MODES.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Reference ID
-                  </label>
-                  <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500 uppercase">
-                    Optional
-                  </span>
-                </div>
-                <input
-                  type="text"
-                  value={studentRefId}
-                  onChange={(e) => setStudentRefId(e.target.value)}
-                  placeholder="UPI UTR / Bank Ref / Referral ID (shown on receipt only if entered)"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
-                />
-              </div>
-            </div>
-
-            {/* Live GST Breakdown Card */}
-            <div className="gb-secondary-surface rounded-2xl shadow-lg p-6 flex flex-col justify-between space-y-5">
-              <div>
-                <span className="inline-block rounded-full bg-white/15 border border-white/25 px-2.5 py-0.5 text-[11px] font-semibold">
-                  Live Inclusive 18% GST Preview
-                </span>
-                <h3 className="text-lg font-bold mt-2">Tax & Balance Summary</h3>
-
-                <div className="mt-5 space-y-3 text-sm">
-                  <div className="flex justify-between opacity-80">
-                    <span>Base Fee (Net)</span>
-                    <span className="font-semibold opacity-100">
-                      {formatINR(studentGst.netAmount)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between opacity-80">
-                    <span>CGST (9%)</span>
-                    <span className="font-semibold opacity-100">
-                      {formatINR(studentGst.cgst)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between opacity-80">
-                    <span>SGST (9%)</span>
-                    <span className="font-semibold opacity-100">
-                      {formatINR(studentGst.sgst)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between font-semibold pt-2 border-t border-white/15">
-                    <span>Total GST (18%)</span>
-                    <span>{formatINR(studentGst.totalGst)}</span>
-                  </div>
-                  <div className="flex justify-between text-base font-bold pt-2 border-t border-white/15">
-                    <span>Gross Paid</span>
-                    <span>{formatINR(studentGst.paidAmount)}</span>
-                  </div>
-                  {selectedStudent && (
-                    <div className="flex justify-between text-xs rounded-xl bg-white/10 px-3 py-2.5 font-semibold">
-                      <span>New Remaining Balance</span>
-                      <span>{formatINR(newStudentBalance)}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting || !selectedStudent || selectedStudent.balance <= 0}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl gb-accent-btn font-bold py-3 text-sm shadow-md transition disabled:opacity-50"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {submitting ? 'Generating Invoice...' : 'Generate GST Receipt'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {isAdmin && tab === 'shop' && (
+        {canBill && (
           <form
             onSubmit={handleShopSubmit}
             className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
@@ -803,8 +540,27 @@ export default function BillingClient({ user, initialStudentId = '' }) {
                   Customer & Payment Details
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Printed on the GST tax invoice
+                  Select a saved customer or type Walk-in details
                 </p>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <Users className="h-3.5 w-3.5 text-teal-600" />
+                  Select Saved Customer (Auto-fill)
+                </label>
+                <select
+                  value={selectedCustomerId}
+                  onChange={(e) => handleSelectCustomer(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
+                >
+                  <option value="">-- Walk-in / New Customer --</option>
+                  {customers.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name} ({c.phone})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>

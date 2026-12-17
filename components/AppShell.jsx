@@ -6,15 +6,19 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   ReceiptIndianRupee,
-  GraduationCap,
+  Users,
   Package,
   Wallet,
   ClipboardCheck,
+  UserCog,
   ChevronDown,
   Plus,
   Menu,
   X,
   Tag,
+  Cake,
+  Phone,
+  Bell,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastContext';
 import ProfileMenu from '@/components/ProfileMenu';
@@ -23,9 +27,10 @@ import BrandLogo from '@/components/BrandLogo';
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/billing', label: 'GST Billing', icon: ReceiptIndianRupee },
-  { href: '/students', label: 'Students', icon: GraduationCap },
+  { href: '/customers', label: 'Customers', icon: Users },
   { href: '/stock', label: 'Bible Shop Stock', icon: Package },
   { href: '/expenses', label: 'Expenses', icon: Wallet },
+  { href: '/users', label: 'Users & QR', icon: UserCog },
   { href: '/auditor', label: 'Auditor Hub', icon: ClipboardCheck },
 ];
 
@@ -43,28 +48,48 @@ export default function AppShell({ user, children, onCategoryCreated }) {
   const [newCatType, setNewCatType] = useState('shop');
   const [savingCat, setSavingCat] = useState(false);
 
+  const [birthdayAlerts, setBirthdayAlerts] = useState({
+    today: [],
+    upcoming: [],
+  });
+  const [bdayOpen, setBdayOpen] = useState(false);
+
   const dropdownRef = useRef(null);
+  const bdayRef = useRef(null);
   const isAdmin = user?.role === 'admin';
 
-  const loadCategories = useCallback(async () => {
+  const loadTopbarData = useCallback(async () => {
     try {
-      const res = await fetch('/api/categories');
-      if (!res.ok) return;
-      const data = await res.json();
-      setCategories(data.categories || []);
+      const [catRes, custRes] = await Promise.all([
+        fetch('/api/categories'),
+        fetch('/api/customers'),
+      ]);
+      if (catRes.ok) {
+        const data = await catRes.json();
+        setCategories(data.categories || []);
+      }
+      if (custRes.ok) {
+        const custJson = await custRes.json();
+        if (custJson.birthdayAlerts) {
+          setBirthdayAlerts(custJson.birthdayAlerts);
+        }
+      }
     } catch {
       // Ignore transient load error in topbar
     }
   }, []);
 
   useEffect(() => {
-    loadCategories();
-  }, [loadCategories]);
+    loadTopbarData();
+  }, [loadTopbarData]);
 
   useEffect(() => {
     function handleOutsideClick(e) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setDropdownOpen(false);
+      }
+      if (bdayRef.current && !bdayRef.current.contains(e.target)) {
+        setBdayOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutsideClick);
@@ -98,7 +123,7 @@ export default function AppShell({ user, children, onCategoryCreated }) {
       });
       setNewCatName('');
       setAddModalOpen(false);
-      await loadCategories();
+      await loadTopbarData();
       if (onCategoryCreated) onCategoryCreated(data.category);
     } catch {
       showToast({ type: 'error', message: 'Failed to save category.' });
@@ -115,9 +140,12 @@ export default function AppShell({ user, children, onCategoryCreated }) {
     } else if (cat.type === 'expense') {
       router.push(`/expenses?category=${encodeURIComponent(cat.name)}`);
     } else {
-      router.push('/students');
+      router.push('/customers');
     }
   }
+
+  const totalBdayCount =
+    (birthdayAlerts.today?.length || 0) + (birthdayAlerts.upcoming?.length || 0);
 
   return (
     <div className="min-h-screen flex gb-shell-canvas">
@@ -126,8 +154,11 @@ export default function AppShell({ user, children, onCategoryCreated }) {
         <div className="flex items-center gap-3 px-5 py-4 border-b border-current/10">
           <BrandLogo size="md" />
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold opacity-80 leading-tight">
-              Shop &amp; Student GST
+            <h1 className="text-base font-extrabold tracking-tight truncate">
+              GLORY BIBLE
+            </h1>
+            <p className="text-[11px] opacity-75 leading-tight">
+              Shop &amp; Customer GST
             </p>
           </div>
         </div>
@@ -166,7 +197,10 @@ export default function AppShell({ user, children, onCategoryCreated }) {
           />
           <aside className="relative w-64 gb-sidebar flex flex-col z-50">
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-current/10">
-              <BrandLogo size="sm" />
+              <div className="flex items-center gap-2.5">
+                <BrandLogo size="sm" />
+                <span className="font-extrabold text-sm">GLORY BIBLE</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -287,8 +321,107 @@ export default function AppShell({ user, children, onCategoryCreated }) {
             )}
           </div>
 
-          {/* Top-Right Profile Section & Sign Out */}
+          {/* Top-Right Birthday Notification Bell + Profile Section */}
           <div className="flex items-center gap-2.5">
+            <div className="relative" ref={bdayRef}>
+              <button
+                type="button"
+                onClick={() => setBdayOpen((o) => !o)}
+                className={`relative inline-flex items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs font-bold transition ${
+                  (birthdayAlerts.today?.length || 0) > 0
+                    ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+                title="Customer Birthday Notifications"
+              >
+                {(birthdayAlerts.today?.length || 0) > 0 ? (
+                  <Cake className="h-4 w-4 text-amber-600 animate-bounce" />
+                ) : (
+                  <Bell className="h-4 w-4 text-slate-500" />
+                )}
+                <span className="hidden md:inline">Birthdays</span>
+                {totalBdayCount > 0 && (
+                  <span className="rounded-full bg-rose-600 text-white px-1.5 py-0.2 text-[10px] font-extrabold">
+                    {totalBdayCount}
+                  </span>
+                )}
+              </button>
+
+              {bdayOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden z-50">
+                  <div className="px-4 py-3 bg-gradient-to-r from-amber-500 to-rose-500 text-white flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Cake className="h-4 w-4" />
+                      <span className="text-xs font-extrabold uppercase tracking-wider">
+                        Customer Birthday Alerts
+                      </span>
+                    </div>
+                    <Link
+                      href="/customers"
+                      onClick={() => setBdayOpen(false)}
+                      className="text-[11px] underline font-semibold"
+                    >
+                      View All
+                    </Link>
+                  </div>
+
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {(birthdayAlerts.today || []).map((b) => (
+                      <div
+                        key={`today-${b._id}`}
+                        className="px-4 py-3 bg-amber-50/70 flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <span className="inline-block rounded-full bg-rose-600 text-white px-2 py-0.5 text-[10px] font-bold uppercase mb-1">
+                            Birthday Today!
+                          </span>
+                          <p className="text-sm font-bold text-slate-900">
+                            {b.name}
+                          </p>
+                          <p className="text-xs text-slate-600 flex items-center gap-1 mt-0.5">
+                            <Phone className="h-3 w-3" />
+                            {b.phone} · {b.formattedDob}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/billing?customerId=${b._id}`}
+                          onClick={() => setBdayOpen(false)}
+                          className="shrink-0 rounded-xl bg-indigo-600 text-white px-2.5 py-1.5 text-[11px] font-semibold hover:bg-indigo-700"
+                        >
+                          Gift Bill
+                        </Link>
+                      </div>
+                    ))}
+
+                    {(birthdayAlerts.upcoming || []).map((b) => (
+                      <div
+                        key={`up-${b._id}`}
+                        className="px-4 py-3 flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">
+                            {b.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {b.phone} · {b.formattedDob}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-0.5 text-[10px] font-bold">
+                          In {b.daysUntil} day{b.daysUntil === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                    ))}
+
+                    {totalBdayCount === 0 && (
+                      <p className="px-4 py-6 text-center text-xs text-slate-400">
+                        No customer birthdays today or in the next 14 days.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <ProfileMenu user={user} onSignOut={handleSignOut} />
           </div>
         </header>
@@ -325,7 +458,7 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                   required
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
-                  placeholder="e.g., Concordances, Youth Ministry"
+                  placeholder="e.g., Concordances, Gift Sets"
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
                 />
               </div>
@@ -339,7 +472,6 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
                 >
                   <option value="shop">Shop Inventory</option>
-                  <option value="course">Course / Student Fees</option>
                   <option value="expense">Shop Expenses</option>
                 </select>
               </div>
@@ -347,7 +479,7 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                 <button
                   type="button"
                   onClick={() => setAddModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
                 >
                   Cancel
                 </button>

@@ -87,7 +87,7 @@ export default function InvoicePrintModal({ invoice, onClose }) {
             </div>
             <div className={format === 'thermal' ? 'text-left' : 'sm:text-right'}>
               <span className="inline-block rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 uppercase">
-                {isStudent ? 'Student Fee Receipt' : 'Shop Tax Invoice'}
+                {isStudent ? 'Fee Tax Receipt' : 'Customer GST Invoice'}
               </span>
               <p className="font-bold text-slate-900 mt-1.5">
                 {invoice.invoiceNo}
@@ -102,7 +102,7 @@ export default function InvoicePrintModal({ invoice, onClose }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-b border-slate-200">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {isStudent ? 'Student Details' : 'Billed To'}
+                Billed To (Customer)
               </p>
               <p className="font-semibold text-slate-900 mt-1">
                 {invoice.customerName}
@@ -247,9 +247,9 @@ export default function InvoicePrintModal({ invoice, onClose }) {
               </span>
             </div>
 
-            {isStudent && (
+            {isStudent && invoice.balanceAfterPayment > 0 && (
               <div className="flex justify-between items-center rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-900 mt-2">
-                <span>Remaining Student Balance</span>
+                <span>Remaining Balance</span>
                 <span>{formatINR(invoice.balanceAfterPayment)}</span>
               </div>
             )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Plus,
   Upload,
@@ -10,10 +10,34 @@ import {
   Wallet,
   TrendingUp,
   FileImage,
+  PieChart as PieChartIcon,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+} from 'recharts';
 import AppShell from '@/components/AppShell';
 import { useToast } from '@/components/ToastContext';
 import { formatDateIN, formatINR } from '@/lib/gst';
+
+const POWER_BI_COLORS = [
+  '#0f766e',
+  '#4f46e5',
+  '#f59e0b',
+  '#e11d48',
+  '#0284c7',
+  '#7c3aed',
+  '#059669',
+];
 
 const DEFAULT_EXPENSE_CATS = [
   'Rent & Utilities',
@@ -217,6 +241,9 @@ export default function ExpensesClient({ user, initialCategory = 'all' }) {
             </div>
           </div>
         </div>
+
+        {/* Power BI-Style Expense Analytics (Donut + Bar Graph) */}
+        <ExpenseAnalyticsSection expenses={expenses} loading={loading} />
 
         {/* Expenses Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -475,5 +502,170 @@ export default function ExpensesClient({ user, initialCategory = 'all' }) {
         </div>
       )}
     </AppShell>
+  );
+}
+
+function ExpenseAnalyticsSection({ expenses, loading }) {
+  const { categoryData, totalAmount } = useMemo(() => {
+    const map = {};
+    let sum = 0;
+    for (const exp of expenses || []) {
+      const cat = exp.category || 'General';
+      const amt = Number(exp.amount || 0);
+      map[cat] = (map[cat] || 0) + amt;
+      sum += amt;
+    }
+    const list = Object.entries(map)
+      .map(([category, amount]) => ({
+        category,
+        amount: Number(amount.toFixed(2)),
+        pct: sum > 0 ? Number(((amount / sum) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+    return { categoryData: list, totalAmount: sum };
+  }, [expenses]);
+
+  const topCategory = categoryData[0] || null;
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
+              <PieChartIcon className="h-4 w-4 text-teal-600" />
+              Expense Distribution (Round Chart)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Power BI style share across spend categories
+            </p>
+          </div>
+          {topCategory && (
+            <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+              Top: {topCategory.category}
+            </span>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="h-64 rounded-xl bg-slate-100 animate-pulse" />
+        ) : categoryData.length === 0 ? (
+          <div className="h-52 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-500">
+            No expenses to visualize yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div className="h-56 w-full relative">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryData}
+                    dataKey="amount"
+                    nameKey="category"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={52}
+                    outerRadius={82}
+                    paddingAngle={3}
+                  >
+                    {categoryData.map((entry, idx) => (
+                      <Cell
+                        key={entry.category}
+                        fill={POWER_BI_COLORS[idx % POWER_BI_COLORS.length]}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(val) => formatINR(val)} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-[10px] font-semibold uppercase text-slate-400">
+                  Total Spend
+                </span>
+                <span className="text-sm font-extrabold text-slate-900">
+                  {formatINR(totalAmount, { compact: true })}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {categoryData.map((item, idx) => (
+                <div
+                  key={item.category}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-xs"
+                >
+                  <span className="flex items-center gap-2 font-semibold text-slate-800 truncate">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{
+                        backgroundColor:
+                          POWER_BI_COLORS[idx % POWER_BI_COLORS.length],
+                      }}
+                    />
+                    {item.category}
+                  </span>
+                  <span className="text-right shrink-0">
+                    <strong className="text-slate-900">
+                      {formatINR(item.amount, { compact: true })}
+                    </strong>
+                    <span className="text-slate-400 ml-1">({item.pct}%)</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
+              <BarChart3 className="h-4 w-4 text-indigo-600" />
+              Category-wise Expense Graph
+            </h3>
+            <p className="text-xs text-slate-500">
+              Comparing exact outlay per expense bucket
+            </p>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="h-64 rounded-xl bg-slate-100 animate-pulse" />
+        ) : categoryData.length === 0 ? (
+          <div className="h-52 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-500">
+            Log expenses to generate the comparison bar graph.
+          </div>
+        ) : (
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={categoryData} layout="vertical" margin={{ left: 16, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis
+                  type="number"
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                />
+                <YAxis
+                  dataKey="category"
+                  type="category"
+                  width={96}
+                  tick={{ fontSize: 11 }}
+                />
+                <Tooltip formatter={(val) => formatINR(val)} />
+                <Bar dataKey="amount" name="Spent" radius={[0, 6, 6, 0]}>
+                  {categoryData.map((entry, idx) => (
+                    <Cell
+                      key={entry.category}
+                      fill={POWER_BI_COLORS[idx % POWER_BI_COLORS.length]}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

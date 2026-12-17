@@ -26,8 +26,13 @@ const invoiceSchema = new mongoose.Schema(
     },
     billType: {
       type: String,
-      enum: ['student', 'shop'],
+      enum: ['shop', 'customer', 'student'],
       required: true,
+    },
+    customerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Customer',
+      default: null,
     },
     studentId: {
       type: mongoose.Schema.Types.ObjectId,

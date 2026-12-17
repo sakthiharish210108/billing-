@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Invoice from '@/models/Invoice';
-import Student from '@/models/Student';
+import Customer from '@/models/Customer';
 import Product from '@/models/Product';
 import Expense from '@/models/Expense';
 import Category from '@/models/Category';
 import { requireAuth } from '@/lib/auth';
+import { getBirthdayAlerts } from '@/lib/birthday';
 
 export async function GET(request) {
   const { errorResponse } = await requireAuth(request);
@@ -21,23 +22,21 @@ export async function GET(request) {
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
     const [
-      studentCount,
+      customerCount,
       productCount,
       allInvoices,
       allExpenses,
-      students,
+      customers,
       products,
     ] = await Promise.all([
-      Student.countDocuments(),
+      Customer.countDocuments(),
       Product.countDocuments(),
       Invoice.find({ createdAt: { $gte: sixMonthsAgo } })
         .sort({ createdAt: -1 })
         .lean(),
       Expense.find({ date: { $gte: sixMonthsAgo } }).lean(),
-      Student.find().select('balance').lean(),
-      Product.find()
-        .populate('categoryId', 'name')
-        .lean(),
+      Customer.find().lean(),
+      Product.find().populate('categoryId', 'name').lean(),
     ]);
 
     const recentInvoices = await Invoice.find()
@@ -61,17 +60,21 @@ export async function GET(request) {
     }
 
     let monthlyExpenses = 0;
+    const expenseCategoryMap = new Map();
     for (const exp of allExpenses) {
+      const amt = exp.amount || 0;
       if (new Date(exp.date) >= startOfMonth) {
-        monthlyExpenses += exp.amount || 0;
+        monthlyExpenses += amt;
       }
+      const cat = exp.category || 'General';
+      expenseCategoryMap.set(cat, Number(((expenseCategoryMap.get(cat) || 0) + amt).toFixed(2)));
     }
 
-    const totalPendingBalances = students.reduce(
-      (sum, s) => sum + (s.balance || 0),
-      0
-    );
+    const expenseBreakdown = Array.from(expenseCategoryMap.entries())
+      .map(([category, amount]) => ({ category, amount }))
+      .sort((a, b) => b.amount - a.amount);
 
+    const birthdayAlerts = getBirthdayAlerts(customers, 14);
     const lowStockItems = products.filter(
       (p) => (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 5)
     );
@@ -109,16 +112,20 @@ export async function GET(request) {
     }
 
     return NextResponse.json({
-      needsSeed: studentCount === 0 && productCount === 0 && recentInvoices.length === 0,
+      needsSeed:
+        customerCount === 0 && productCount === 0 && recentInvoices.length === 0,
       kpis: {
         todaysCollection: Number(todaysCollection.toFixed(2)),
         monthlyGstLiability: Number(monthlyGstLiability.toFixed(2)),
-        totalPendingBalances: Number(totalPendingBalances.toFixed(2)),
+        totalCustomers: customerCount,
+        todaysBirthdayCount: birthdayAlerts.today.length,
         lowStockCount: lowStockItems.length,
         monthlyNetProfit: Number((monthlyCollection - monthlyExpenses).toFixed(2)),
         monthlyCollection: Number(monthlyCollection.toFixed(2)),
         monthlyExpenses: Number(monthlyExpenses.toFixed(2)),
       },
+      birthdayAlerts,
+      expenseBreakdown,
       chartData: monthBuckets,
       recentInvoices,
       lowStockItems,

@@ -264,16 +264,18 @@ export default function ProfileMenu({ user, onSignOut }) {
                   </p>
                   <p className="text-xs text-indigo-200 truncate">
                     {profile?.designation ||
-                      (isAdmin
-                        ? 'Shop & Institute Administrator'
-                        : 'External GST Auditor')}
+                      (displayRole === 'admin'
+                        ? 'Founder & Shop Administrator'
+                        : displayRole === 'auditor'
+                          ? 'Chartered GST Auditor'
+                          : 'Customer & Billing Desk User')}
                   </p>
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-bold text-teal-200">
-                      {staffCode}
+                      {profile?.referenceId || staffCode}
                     </span>
                     <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase">
-                      {isAdmin ? 'Admin' : 'Auditor'}
+                      {displayRole}
                     </span>
                   </div>
                 </div>
@@ -287,12 +289,16 @@ export default function ProfileMenu({ user, onSignOut }) {
                   Permissions
                 </p>
                 <p className="text-xs font-bold text-indigo-950 flex items-center gap-1 mt-0.5">
-                  {isAdmin ? (
-                    <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
-                  ) : (
+                  {displayRole === 'auditor' ? (
                     <Eye className="h-3.5 w-3.5 text-teal-600" />
+                  ) : (
+                    <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
                   )}
-                  {isAdmin ? 'Full CRUD' : 'Read-Only'}
+                  {displayRole === 'admin'
+                    ? 'Full CRUD'
+                    : displayRole === 'user'
+                      ? 'Customers & Billing'
+                      : 'Read-Only'}
                 </p>
               </div>
               <div className="rounded-xl bg-teal-50/70 border border-teal-100 px-3 py-2">
@@ -338,15 +344,38 @@ export default function ProfileMenu({ user, onSignOut }) {
               <DetailRow icon={Phone} label="Phone" value={profile?.phone || 'Not set'} />
               <DetailRow
                 icon={Building2}
-                label="Shop / Institute"
+                label="Shop Name"
                 value={profile?.shopName || 'GLORY BIBLE'}
               />
               <DetailRow
                 icon={Briefcase}
                 label="Role"
-                value={isAdmin ? 'Administrator' : 'GST Auditor'}
+                value={
+                  displayRole === 'admin'
+                    ? 'Administrator'
+                    : displayRole === 'auditor'
+                      ? 'GST Auditor'
+                      : 'Desk User'
+                }
               />
-              <DetailRow icon={FileBadge2} label="GSTIN" value={profile?.gstin || 'Not set'} />
+              <DetailRow
+                icon={FileBadge2}
+                label="GSTIN"
+                value={profile?.gstin || '33AABCG4829K1Z7'}
+              />
+              <DetailRow
+                icon={KeyRound}
+                label="Reference ID"
+                value={profile?.referenceId || staffCode}
+              />
+              <DetailRow
+                icon={KeyRound}
+                label="UPI ID"
+                value={profile?.upiId || 'glorybible@okaxis'}
+              />
+              {profile?.dob && (
+                <DetailRow icon={CalendarDays} label="DOB" value={profile.dob} />
+              )}
               <DetailRow
                 icon={MapPin}
                 label="Address"
@@ -420,7 +449,9 @@ export default function ProfileMenu({ user, onSignOut }) {
                 </button>
               ) : (
                 <span className="text-[11px] font-medium text-slate-400">
-                  Auditor view only
+                  {displayRole === 'user'
+                    ? 'Billing & Customer access'
+                    : 'Auditor view only'}
                 </span>
               )}
 

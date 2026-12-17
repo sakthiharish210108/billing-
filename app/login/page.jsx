@@ -121,34 +121,9 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6 pt-5 border-t border-slate-200 space-y-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center">
-            Quick Demo Credentials
+          <p className="text-[11px] font-medium text-slate-500 text-center">
+            Sign in using your assigned Admin, Desk User, or Auditor credentials.
           </p>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('admin@glorybible.com');
-                setPassword('Admin@123');
-              }}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 px-3 py-2 text-xs font-semibold transition"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Admin Demo
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('auditor@glorybible.com');
-                setPassword('Auditor@123');
-              }}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 px-3 py-2 text-xs font-semibold transition"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Auditor Demo
-            </button>
-          </div>
 
           <button
             type="button"
@@ -157,7 +132,7 @@ export default function LoginPage() {
             className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 py-2 text-xs font-semibold transition disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-            {seeding ? 'Seeding Database...' : 'Initialize / Load Demo Data'}
+            {seeding ? 'Initializing Database...' : 'Initialize Database (First-Time Setup)'}
           </button>
         </div>
       </div>
