@@ -54,9 +54,9 @@ export async function POST(request) {
 
     // Ensure 3 distinct role accounts (admin, auditor, user) always exist
     if (existingUsers < 3 || force) {
-      const adminHash = await bcrypt.hash('Gloryadmin@2026', 10);
-      const auditorHash = await bcrypt.hash('Gloryaudit@2026', 10);
-      const userHash = await bcrypt.hash('Gloryuser@2026', 10);
+      const adminHash = await bcrypt.hash('admin@123', 10);
+      const auditorHash = await bcrypt.hash('auditor@123', 10);
+      const userHash = await bcrypt.hash('blessy@123', 10);
 
       await User.deleteMany({
         email: { $in: ['admin@glorybibbls.com', 'auditor@glorybibbls.com'] },
