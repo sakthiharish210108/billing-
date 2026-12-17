@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, Sparkles, ShieldCheck, Eye } from 'lucide-react';
+import { Lock, Mail, Sparkles } from 'lucide-react';
 import { useToast } from '@/components/ToastContext';
 import BrandLogo from '@/components/BrandLogo';
 
@@ -53,12 +53,8 @@ export default function LoginPage() {
       }
       showToast({
         type: 'success',
-        message: data.message || 'Demo data & login accounts initialized!',
+        message: data.message || 'Database initialized! Sign in with your credentials.',
       });
-      if (!email) {
-        setEmail('admin@glorybible.com');
-        setPassword('Admin@123');
-      }
     } catch {
       showToast({ type: 'error', message: 'Failed to seed demo data.' });
     } finally {
@@ -72,7 +68,7 @@ export default function LoginPage() {
         <div className="flex flex-col items-center text-center mb-6">
           <BrandLogo size="lg" className="mb-3" />
           <p className="text-xs font-medium text-slate-500">
-            Bible Shop &amp; Student Fee GST System
+            Bible Shop &amp; Customer GST Billing System
           </p>
         </div>
 
@@ -88,7 +84,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@glorybible.com"
+                placeholder="Enter your email"
                 className="w-full rounded-xl border border-slate-300 pl-10 pr-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
               />
             </div>

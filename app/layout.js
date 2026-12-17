@@ -3,9 +3,9 @@ import { ToastProvider } from '@/components/ToastContext';
 import { ThemeProvider } from '@/components/ThemeContext';
 
 export const metadata = {
-  title: 'GLORY BIBLE — Bible Shop & Student GST Billing System',
+  title: 'GLORY BIBLE — Bible Shop & Customer GST Billing System',
   description:
-    'Production-grade Bible Shop Management, Installment Student Fee GST Billing, Expense Tracking & Auditor Hub.',
+    'Production-grade Bible Shop Management, Customer GST Billing, Birthday Alerts, Expense Analytics & Auditor Hub.',
   icons: {
     icon: '/images/glory-bible-logo.jpg',
   },
