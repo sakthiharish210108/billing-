@@ -54,9 +54,9 @@ export async function POST(request) {
 
     // Ensure 3 distinct role accounts (admin, auditor, user) always exist
     if (existingUsers < 3 || force) {
-      const adminHash = await bcrypt.hash('Admin@Glory2026', 10);
-      const auditorHash = await bcrypt.hash('Audit@Glory2026', 10);
-      const userHash = await bcrypt.hash('User@Glory2026', 10);
+      const adminHash = await bcrypt.hash('Gloryadmin@2026', 10);
+      const auditorHash = await bcrypt.hash('Gloryaudit@2026', 10);
+      const userHash = await bcrypt.hash('Gloryuser@2026', 10);
 
       await User.deleteMany({
         email: { $in: ['admin@glorybibbls.com', 'auditor@glorybibbls.com'] },
@@ -69,7 +69,7 @@ export async function POST(request) {
           email: 'admin@glorybible.com',
           passwordHash: adminHash,
           role: 'admin',
-          phone: '7904081930',
+          phone: '6382724913',
           dob: '2002-03-31',
           designation: 'Founder & Chief Administrator',
           address: '14, Anna Nagar East, Chennai - 600102',
@@ -77,7 +77,7 @@ export async function POST(request) {
           gstin: '33AABCG4829K1Z7',
           upiId: 'glorybible@okaxis',
           referenceId: 'GB-ADM-REF-001',
-          emergencyContact: '6382724913',
+          emergencyContact: '6374205258',
           notes: 'Primary owner account with full billing, stock, customer, and theme control.',
         },
         { upsert: true, new: true }
@@ -232,9 +232,9 @@ export async function POST(request) {
 
     const customersSeed = [
       {
-        name: 'Arun Kumar',
+        name: 'Ragul',
         phone: '7904081930',
-        email: 'arun.kumar@glorybible.com',
+        email: 'ragul@glorybible.com',
         address: '14, Anna Nagar East, Chennai - 600102',
         dob: '2002-03-31',
         gender: 'Male',

@@ -36,6 +36,9 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
   // Shop & customer bill state
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerDob, setCustomerDob] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerChurch, setCustomerChurch] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [shopPaymentMode, setShopPaymentMode] = useState('Cash');
   const [shopRefId, setShopRefId] = useState('');
@@ -79,6 +82,9 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
           setSelectedCustomerId(pre._id);
           setCustomerName(pre.name || '');
           setCustomerPhone(pre.phone || '');
+          setCustomerDob(pre.dob || '');
+          setCustomerEmail(pre.email || '');
+          setCustomerChurch(pre.churchOrOrg || '');
           setCustomerAddress(pre.address || '');
         }
       }
@@ -98,6 +104,9 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
     if (!id) {
       setCustomerName('');
       setCustomerPhone('');
+      setCustomerDob('');
+      setCustomerEmail('');
+      setCustomerChurch('');
       setCustomerAddress('');
       return;
     }
@@ -105,6 +114,9 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
     if (found) {
       setCustomerName(found.name || '');
       setCustomerPhone(found.phone || '');
+      setCustomerDob(found.dob || '');
+      setCustomerEmail(found.email || '');
+      setCustomerChurch(found.churchOrOrg || '');
       setCustomerAddress(found.address || '');
     }
   }
@@ -240,6 +252,9 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
           customerId: selectedCustomerId || undefined,
           customerName: customerName.trim() || 'Walk-in Customer',
           phone: customerPhone.trim(),
+          dob: customerDob,
+          email: customerEmail.trim(),
+          churchOrOrg: customerChurch.trim(),
           address: customerAddress.trim(),
           paymentMode: shopPaymentMode,
           referenceId: shopRefId.trim(),
@@ -254,12 +269,17 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
 
       showToast({
         type: 'success',
-        message: `Invoice ${json.invoice.invoiceNo} created & stock deducted!`,
+        message: json.newCustomerCreated
+          ? `Invoice ${json.invoice.invoiceNo} created & new customer added to Customers!`
+          : `Invoice ${json.invoice.invoiceNo} created & stock deducted!`,
       });
       setCart([]);
       setSelectedCustomerId('');
       setCustomerName('');
       setCustomerPhone('');
+      setCustomerDob('');
+      setCustomerEmail('');
+      setCustomerChurch('');
       setCustomerAddress('');
       setShopRefId('');
       setActiveInvoice(json.invoice);
@@ -540,7 +560,7 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
                   Customer & Payment Details
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Select a saved customer or type Walk-in details
+                  New customer details entered here are saved to Customers &amp; Birthday Alerts
                 </p>
               </div>
 
@@ -554,7 +574,7 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
                   onChange={(e) => handleSelectCustomer(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
                 >
-                  <option value="">-- Walk-in / New Customer --</option>
+                  <option value="">-- New / Walk-in Customer --</option>
                   {customers.map((c) => (
                     <option key={c._id} value={c._id}>
                       {c.name} ({c.phone})
@@ -563,28 +583,70 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Customer Name
-                </label>
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Walk-in Customer"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Customer Name
+                  </label>
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Enter customer name"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="9876543210"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Date of Birth (Birthday Alert)
+                  </label>
+                  <input
+                    type="date"
+                    value={customerDob}
+                    onChange={(e) => setCustomerDob(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Email (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="customer@email.com"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Phone Number
+                  Church / Organization (Optional)
                 </label>
                 <input
                   type="text"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="+91 98..."
+                  value={customerChurch}
+                  onChange={(e) => setCustomerChurch(e.target.value)}
+                  placeholder="Fellowship / Church name"
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
                 />
               </div>

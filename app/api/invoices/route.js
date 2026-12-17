@@ -6,6 +6,7 @@ import Product from '@/models/Product';
 import { requireAuth } from '@/lib/auth';
 import { calculateInclusiveGst } from '@/lib/gst';
 import { generateNextInvoiceNo } from '@/lib/invoiceNumber';
+import { normalizeDobToIso } from '@/lib/birthday';
 
 const ALLOWED_PAYMENT_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
 
@@ -67,11 +68,18 @@ export async function POST(request) {
 
     await connectDB();
 
+    const rawCustomerName = String(body.customerName || '').trim();
+    const rawPhone = String(body.phone || '').trim();
+    const rawAddress = String(body.address || '').trim();
+    const rawDob = normalizeDobToIso(String(body.dob || '').trim());
+    const rawEmail = String(body.email || '').trim().toLowerCase();
+    const rawChurch = String(body.churchOrOrg || '').trim();
+
     let customerDoc = null;
     if (body.customerId) {
       customerDoc = await Customer.findById(body.customerId).lean();
-    } else if (body.phone) {
-      const last10 = normalizePhone(body.phone);
+    } else if (rawPhone) {
+      const last10 = normalizePhone(rawPhone);
       if (last10) {
         customerDoc = await Customer.findOne({
           phone: { $regex: `${last10}$` },
@@ -80,12 +88,9 @@ export async function POST(request) {
     }
 
     const customerName =
-      String(body.customerName || '').trim() ||
-      customerDoc?.name ||
-      'Walk-in Customer';
-    const phone = String(body.phone || '').trim() || customerDoc?.phone || '';
-    const address =
-      String(body.address || '').trim() || customerDoc?.address || '';
+      rawCustomerName || customerDoc?.name || 'Walk-in Customer';
+    const phone = rawPhone || customerDoc?.phone || '';
+    const address = rawAddress || customerDoc?.address || '';
     const requestedItems = Array.isArray(body.items) ? body.items : [];
 
     if (requestedItems.length === 0) {
@@ -159,6 +164,30 @@ export async function POST(request) {
         .map((item) => `${item.name} x${item.qty}`)
         .join(', ');
 
+      // Auto-create customer record when billing a new customer (non-generic name or phone provided)
+      let newCustomerCreated = false;
+      if (
+        !customerDoc &&
+        ((rawCustomerName &&
+          rawCustomerName.toLowerCase() !== 'walk-in customer') ||
+          phone)
+      ) {
+        const createdCustomer = await Customer.create({
+          name: rawCustomerName || `Customer ${phone}`,
+          phone: phone || 'Not set',
+          email: rawEmail,
+          address,
+          dob: rawDob,
+          churchOrOrg: rawChurch,
+          referenceId: `CUST-${Date.now().toString().slice(-6)}`,
+          notes: 'Added automatically from GST Billing.',
+          totalOrders: 0,
+          totalSpent: 0,
+        });
+        customerDoc = createdCustomer.toObject();
+        newCustomerCreated = true;
+      }
+
       const invoice = await Invoice.create({
         invoiceNo,
         billType: 'shop',
@@ -180,13 +209,23 @@ export async function POST(request) {
       });
 
       if (customerDoc?._id) {
+        const setFields = { lastPurchaseAt: new Date() };
+        if (rawDob && !customerDoc.dob) setFields.dob = rawDob;
+        if (rawAddress && !customerDoc.address) setFields.address = rawAddress;
+        if (rawEmail && !customerDoc.email) setFields.email = rawEmail;
+        if (rawChurch && !customerDoc.churchOrOrg)
+          setFields.churchOrOrg = rawChurch;
+
         await Customer.findByIdAndUpdate(customerDoc._id, {
           $inc: { totalOrders: 1, totalSpent: gst.paidAmount },
-          $set: { lastPurchaseAt: new Date() },
+          $set: setFields,
         });
       }
 
-      return NextResponse.json({ invoice }, { status: 201 });
+      return NextResponse.json(
+        { invoice, newCustomerCreated },
+        { status: 201 }
+      );
     } catch (err) {
       await Promise.all(
         deducted.map((item) =>
