@@ -20,10 +20,12 @@ import {
   Phone,
   Bell,
   LogOut,
+  MessageCircle,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastContext';
 import ProfileMenu from '@/components/ProfileMenu';
 import BrandLogo from '@/components/BrandLogo';
+import BirthdayWishModal from '@/components/BirthdayWishModal';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -54,6 +56,7 @@ export default function AppShell({ user, children, onCategoryCreated }) {
     upcoming: [],
   });
   const [bdayOpen, setBdayOpen] = useState(false);
+  const [wishCustomer, setWishCustomer] = useState(null);
 
   const dropdownRef = useRef(null);
   const bdayRef = useRef(null);
@@ -463,44 +466,65 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                             {b.phone} · {b.formattedDob}
                           </p>
                         </Link>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Link
-                            href={`/customers/${b._id}`}
-                            onClick={() => setBdayOpen(false)}
-                            className="rounded-xl border border-slate-200 bg-white text-slate-700 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-slate-50"
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBdayOpen(false);
+                              setWishCustomer(b);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 text-white px-2.5 py-1.5 text-[11px] font-bold hover:bg-emerald-700"
+                            title="Choose offer & send WhatsApp birthday wish"
                           >
-                            Details
-                          </Link>
+                            <MessageCircle className="h-3 w-3" />
+                            Wish
+                          </button>
                           <Link
                             href={`/billing?customerId=${b._id}`}
                             onClick={() => setBdayOpen(false)}
                             className="rounded-xl bg-indigo-600 text-white px-2.5 py-1.5 text-[11px] font-semibold hover:bg-indigo-700"
                           >
-                            Gift Bill
+                            Bill
                           </Link>
                         </div>
                       </div>
                     ))}
 
                     {(birthdayAlerts.upcoming || []).map((b) => (
-                      <Link
+                      <div
                         key={`up-${b._id}`}
-                        href={`/customers/${b._id}`}
-                        onClick={() => setBdayOpen(false)}
                         className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 transition"
                       >
-                        <div>
-                          <p className="text-xs font-bold text-slate-900 hover:text-indigo-700">
+                        <Link
+                          href={`/customers/${b._id}`}
+                          onClick={() => setBdayOpen(false)}
+                          className="min-w-0 flex-1"
+                        >
+                          <p className="text-xs font-bold text-slate-900 hover:text-indigo-700 truncate">
                             {b.name}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {b.phone} · {b.formattedDob}
                           </p>
+                        </Link>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="rounded-full bg-indigo-50 text-indigo-700 px-2 py-0.5 text-[10px] font-bold">
+                            In {b.daysUntil}d
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBdayOpen(false);
+                              setWishCustomer(b);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 px-2 py-1 text-[10px] font-bold"
+                            title="Choose offer & send WhatsApp wish"
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            Offer
+                          </button>
                         </div>
-                        <span className="rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-0.5 text-[10px] font-bold shrink-0">
-                          In {b.daysUntil} day{b.daysUntil === 1 ? '' : 's'}
-                        </span>
-                      </Link>
+                      </div>
                     ))}
 
                     {totalBdayCount === 0 && (
@@ -586,6 +610,11 @@ export default function AppShell({ user, children, onCategoryCreated }) {
           </div>
         </div>
       )}
+
+      <BirthdayWishModal
+        customer={wishCustomer}
+        onClose={() => setWishCustomer(null)}
+      />
     </div>
   );
 }

@@ -13,7 +13,11 @@ export async function POST(request) {
     const file = formData.get('file');
     const folder = String(formData.get('folder') || 'glory-bibbls').trim();
 
-    if (session.role !== 'admin' && !folder.includes('avatars')) {
+    if (
+      session.role !== 'admin' &&
+      !folder.includes('avatars') &&
+      !folder.includes('branding')
+    ) {
       return NextResponse.json(
         { error: 'Admin access is required for shop/receipt uploads.' },
         { status: 403 }

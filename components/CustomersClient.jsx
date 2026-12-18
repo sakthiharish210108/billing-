@@ -17,8 +17,10 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Download,
+  MessageCircle,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import BirthdayWishModal from '@/components/BirthdayWishModal';
 import { useToast } from '@/components/ToastContext';
 import { formatDateIN, formatINR } from '@/lib/gst';
 
@@ -82,6 +84,7 @@ export default function CustomersClient({ user, initialView = 'all' }) {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [wishCustomer, setWishCustomer] = useState(null);
 
   const loadCustomers = useCallback(async () => {
     setLoading(true);
@@ -391,6 +394,14 @@ export default function CustomersClient({ user, initialView = 'all' }) {
                       ({b.formattedDob})
                     </span>
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => setWishCustomer(b)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-2 py-1 text-[10px] font-bold hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3 w-3" />
+                    Wish &amp; Offer
+                  </button>
                   {canCreateOrEdit && (
                     <Link
                       href={`/billing?customerId=${b._id}`}
@@ -403,19 +414,31 @@ export default function CustomersClient({ user, initialView = 'all' }) {
               ))}
 
               {(birthdayAlerts.upcoming || []).map((b) => (
-                <Link
+                <div
                   key={`u-${b._id}`}
-                  href={`/customers/${b._id}`}
                   className="inline-flex items-center gap-2 rounded-xl bg-white border border-amber-200 hover:border-indigo-300 px-3 py-1.5 text-xs transition"
                 >
-                  <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
-                    In {b.daysUntil}d
-                  </span>
-                  <span className="font-semibold text-slate-800 hover:text-indigo-700">
-                    {b.name}
-                  </span>
-                  <span className="text-slate-500">({b.formattedDob})</span>
-                </Link>
+                  <Link
+                    href={`/customers/${b._id}`}
+                    className="inline-flex items-center gap-2"
+                  >
+                    <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+                      In {b.daysUntil}d
+                    </span>
+                    <span className="font-semibold text-slate-800 hover:text-indigo-700">
+                      {b.name}
+                    </span>
+                    <span className="text-slate-500">({b.formattedDob})</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setWishCustomer(b)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 px-2 py-0.5 text-[10px] font-bold"
+                  >
+                    <MessageCircle className="h-3 w-3" />
+                    Offer
+                  </button>
+                </div>
               ))}
             </div>
           </div>
@@ -744,6 +767,16 @@ export default function CustomersClient({ user, initialView = 'all' }) {
                               <Eye className="h-3.5 w-3.5" />
                               Details
                             </Link>
+                            {isBdayToday && (
+                              <button
+                                type="button"
+                                onClick={() => setWishCustomer(c)}
+                                className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white p-1.5"
+                                title="Send WhatsApp Birthday Wish & Offer"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             {canCreateOrEdit && (
                               <>
                                 <Link
@@ -951,6 +984,11 @@ export default function CustomersClient({ user, initialView = 'all' }) {
           </div>
         </div>
       )}
+
+      <BirthdayWishModal
+        customer={wishCustomer}
+        onClose={() => setWishCustomer(null)}
+      />
     </AppShell>
   );
 }

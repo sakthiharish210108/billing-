@@ -13,6 +13,7 @@ import {
   ArrowRight,
   Cake,
   PieChart as PieChartIcon,
+  MessageCircle,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -29,6 +30,7 @@ import {
 } from 'recharts';
 import AppShell from '@/components/AppShell';
 import InvoicePrintModal from '@/components/InvoicePrintModal';
+import BirthdayWishModal from '@/components/BirthdayWishModal';
 import { useToast } from '@/components/ToastContext';
 import { formatDateIN, formatINR } from '@/lib/gst';
 
@@ -38,6 +40,7 @@ export default function DashboardClient({ user }) {
   const [seeding, setSeeding] = useState(false);
   const [data, setData] = useState(null);
   const [activeInvoice, setActiveInvoice] = useState(null);
+  const [wishCustomer, setWishCustomer] = useState(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -124,19 +127,30 @@ export default function DashboardClient({ user }) {
                       ? `Today's Customer Birthday Alert (${birthdayAlerts.today.length})`
                       : `Upcoming Customer Birthdays (${birthdayAlerts.upcoming.length})`}
                   </p>
-                  <div className="flex flex-wrap gap-1.5 mt-1">
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
                     {(birthdayAlerts.today?.length > 0
                       ? birthdayAlerts.today
                       : birthdayAlerts.upcoming.slice(0, 3)
                     ).map((c) => (
-                      <Link
+                      <div
                         key={c._id}
-                        href={`/customers/${c._id}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-white/90 border border-rose-200 hover:border-indigo-400 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:text-indigo-700 transition"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-white/95 border border-rose-200 px-2.5 py-1 text-xs shadow-sm"
                       >
-                        <span>{c.name}</span>
-                        <span className="text-slate-400">({c.phone})</span>
-                      </Link>
+                        <Link
+                          href={`/customers/${c._id}`}
+                          className="font-semibold text-slate-800 hover:text-indigo-700"
+                        >
+                          {c.name} <span className="text-slate-400">({c.phone})</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setWishCustomer(c)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 text-[10px] font-bold transition"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          WhatsApp Offer
+                        </button>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -505,6 +519,11 @@ export default function DashboardClient({ user }) {
       <InvoicePrintModal
         invoice={activeInvoice}
         onClose={() => setActiveInvoice(null)}
+      />
+
+      <BirthdayWishModal
+        customer={wishCustomer}
+        onClose={() => setWishCustomer(null)}
       />
     </AppShell>
   );

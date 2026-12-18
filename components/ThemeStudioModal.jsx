@@ -25,12 +25,17 @@ import { useDomainTheme } from '@/components/ThemeContext';
 import { useToast } from '@/components/ToastContext';
 import BrandLogo from '@/components/BrandLogo';
 
-export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' }) {
+export default function ThemeStudioModal({
+  open,
+  onClose,
+  initialTab = 'colors',
+  canEditColors = true,
+}) {
   const { theme, previewTheme, saveTheme, reloadTheme } = useDomainTheme();
   const { showToast } = useToast();
 
   const [draft, setDraft] = useState(theme);
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [activeTab, setActiveTab] = useState(canEditColors ? initialTab : 'logo');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -40,9 +45,9 @@ export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' 
         ...DEFAULT_THEME,
         ...theme,
       });
-      setActiveTab(initialTab);
+      setActiveTab(canEditColors ? initialTab : 'logo');
     }
-  }, [open, theme, initialTab]);
+  }, [open, theme, initialTab, canEditColors]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -131,14 +136,22 @@ export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' 
     }
     setSaving(true);
     try {
-      const result = await saveTheme(draft);
+      const payload = canEditColors
+        ? draft
+        : {
+            logoUrl: draft.logoUrl,
+            logoShape: draft.logoShape,
+            logoFit: draft.logoFit,
+          };
+      const result = await saveTheme(payload);
       if (!result.ok) {
         showToast({ type: 'error', message: result.error });
         return;
       }
       showToast({
         type: 'success',
-        message: 'Domain 60-30-10 theme saved for GLORY BIBLE!',
+        message:
+          result.message || 'Web logo & theme saved for GLORY BIBLE!',
       });
       onClose();
     } finally {
@@ -169,10 +182,14 @@ export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' 
             </div>
             <div>
               <h3 className="text-base font-extrabold">
-                Domain Theme &amp; Brand Logo Studio
+                {canEditColors
+                  ? 'Domain Theme & Web Logo Studio'
+                  : 'Customize Web Page Logo'}
               </h3>
               <p className="text-xs opacity-80">
-                Admin-only global customization — colors, electric accents &amp; store logo
+                {canEditColors
+                  ? 'Customize 60-30-10 colors, electric accents, and web store logo'
+                  : 'Upload a new web page logo or customize its shape for GLORY BIBLE'}
               </p>
             </div>
           </div>
@@ -187,32 +204,34 @@ export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' 
         </div>
 
         {/* Tab Bar */}
-        <div className="px-6 pt-4 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('colors')}
-            className={`inline-flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-xs font-bold border border-b-0 transition ${
-              activeTab === 'colors'
-                ? 'bg-white text-slate-900 border-slate-200 shadow-sm'
-                : 'bg-transparent text-slate-500 border-transparent hover:text-slate-800'
-            }`}
-          >
-            <Palette className="h-3.5 w-3.5" />
-            Domain Colors (60·30·10)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('logo')}
-            className={`inline-flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-xs font-bold border border-b-0 transition ${
-              activeTab === 'logo'
-                ? 'bg-white text-slate-900 border-slate-200 shadow-sm'
-                : 'bg-transparent text-slate-500 border-transparent hover:text-slate-800'
-            }`}
-          >
-            <ImageIcon className="h-3.5 w-3.5" />
-            Change &amp; Customize Logo
-          </button>
-        </div>
+        {canEditColors && (
+          <div className="px-6 pt-4 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('colors')}
+              className={`inline-flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-xs font-bold border border-b-0 transition ${
+                activeTab === 'colors'
+                  ? 'bg-white text-slate-900 border-slate-200 shadow-sm'
+                  : 'bg-transparent text-slate-500 border-transparent hover:text-slate-800'
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" />
+              Domain Colors (60·30·10)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('logo')}
+              className={`inline-flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-xs font-bold border border-b-0 transition ${
+                activeTab === 'logo'
+                  ? 'bg-white text-slate-900 border-slate-200 shadow-sm'
+                  : 'bg-transparent text-slate-500 border-transparent hover:text-slate-800'
+              }`}
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              Web Page Logo
+            </button>
+          </div>
+        )}
 
         <div className="p-6 space-y-6 max-h-[72vh] overflow-y-auto">
           {activeTab === 'logo' ? (
@@ -470,11 +489,22 @@ export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' 
         <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => handleSelectPreset(DEFAULT_THEME)}
+            onClick={() =>
+              activeTab === 'logo' || !canEditColors
+                ? updateDraft({
+                    ...draft,
+                    logoUrl: DEFAULT_LOGO_URL,
+                    logoShape: 'circle',
+                    logoFit: 'cover',
+                  })
+                : handleSelectPreset(DEFAULT_THEME)
+            }
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Default
+            {activeTab === 'logo' || !canEditColors
+              ? 'Reset Default Logo'
+              : 'Reset Default'}
           </button>
 
           <div className="flex items-center gap-2">
@@ -487,7 +517,7 @@ export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' 
             </button>
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || uploadingLogo}
               onClick={handleSave}
               className="inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold shadow-md transition disabled:opacity-60"
               style={{
@@ -496,7 +526,7 @@ export default function ThemeStudioModal({ open, onClose, initialTab = 'colors' 
               }}
             >
               <Check className="h-4 w-4" />
-              {saving ? 'Saving Theme...' : 'Apply & Save to Domain'}
+              {saving ? 'Saving...' : 'Apply & Save to Web'}
             </button>
           </div>
         </div>

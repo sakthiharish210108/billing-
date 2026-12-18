@@ -15,9 +15,11 @@ import {
   Printer,
   UserCheck,
   FileText,
+  MessageCircle,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import InvoicePrintModal from '@/components/InvoicePrintModal';
+import BirthdayWishModal from '@/components/BirthdayWishModal';
 import { useToast } from '@/components/ToastContext';
 import { formatDateIN, formatINR } from '@/lib/gst';
 
@@ -28,6 +30,7 @@ export default function CustomerDetailClient({ user, customerId }) {
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeInvoice, setActiveInvoice] = useState(null);
+  const [wishOpen, setWishOpen] = useState(false);
 
   const loadCustomer = useCallback(async () => {
     setLoading(true);
@@ -64,14 +67,26 @@ export default function CustomerDetailClient({ user, customerId }) {
             Back to Customers
           </Link>
 
-          {customer && canBill && (
-            <Link
-              href={`/billing?customerId=${customer._id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl gb-accent-btn px-4 py-2 text-xs sm:text-sm font-bold shadow-sm"
-            >
-              <ReceiptIndianRupee className="h-4 w-4" />
-              Create New GST Bill
-            </Link>
+          {customer && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setWishOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs sm:text-sm font-bold shadow-sm transition"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Send WhatsApp Birthday Offer
+              </button>
+              {canBill && (
+                <Link
+                  href={`/billing?customerId=${customer._id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl gb-accent-btn px-4 py-2 text-xs sm:text-sm font-bold shadow-sm"
+                >
+                  <ReceiptIndianRupee className="h-4 w-4" />
+                  Create New GST Bill
+                </Link>
+              )}
+            </div>
           )}
         </div>
 
@@ -280,6 +295,11 @@ export default function CustomerDetailClient({ user, customerId }) {
       <InvoicePrintModal
         invoice={activeInvoice}
         onClose={() => setActiveInvoice(null)}
+      />
+
+      <BirthdayWishModal
+        customer={wishOpen ? customer : null}
+        onClose={() => setWishOpen(false)}
       />
     </AppShell>
   );

@@ -36,23 +36,40 @@ export async function GET() {
 }
 
 export async function PUT(request) {
-  const { session, errorResponse } = await requireAuth(request, { adminOnly: true });
+  const { session, errorResponse } = await requireAuth(request);
   if (errorResponse) return errorResponse;
 
   try {
     const body = await request.json();
-    const primary60 = String(body.primary60 || '').trim().toUpperCase();
-    const secondary30 = String(body.secondary30 || '').trim().toUpperCase();
-    const accent10 = String(body.accent10 || '').trim().toUpperCase();
-    const presetName =
-      String(body.presetName || '').trim() || 'Custom 60-30-10 Palette';
-    const logoUrl = String(body.logoUrl || '').trim() || DEFAULT_THEME.logoUrl;
+    await connectDB();
+
+    const existing = await ThemeSetting.findOne({ key: 'domain-theme' }).lean();
+    const baseTheme = serializeTheme(existing);
+    const isAdmin = session.role === 'admin';
+
+    const logoUrl =
+      body.logoUrl !== undefined
+        ? String(body.logoUrl || '').trim() || DEFAULT_THEME.logoUrl
+        : baseTheme.logoUrl;
     const logoShape = ALLOWED_SHAPES.includes(body.logoShape)
       ? body.logoShape
-      : DEFAULT_THEME.logoShape;
+      : baseTheme.logoShape;
     const logoFit = ALLOWED_FITS.includes(body.logoFit)
       ? body.logoFit
-      : DEFAULT_THEME.logoFit;
+      : baseTheme.logoFit;
+
+    const primary60 = isAdmin && body.primary60
+      ? String(body.primary60).trim().toUpperCase()
+      : baseTheme.primary60;
+    const secondary30 = isAdmin && body.secondary30
+      ? String(body.secondary30).trim().toUpperCase()
+      : baseTheme.secondary30;
+    const accent10 = isAdmin && body.accent10
+      ? String(body.accent10).trim().toUpperCase()
+      : baseTheme.accent10;
+    const presetName = isAdmin && body.presetName
+      ? String(body.presetName).trim()
+      : baseTheme.presetName;
 
     if (
       !isValidHexColor(primary60) ||
@@ -65,7 +82,6 @@ export async function PUT(request) {
       );
     }
 
-    await connectDB();
     const updated = await ThemeSetting.findOneAndUpdate(
       { key: 'domain-theme' },
       {
@@ -84,7 +100,9 @@ export async function PUT(request) {
 
     return NextResponse.json({
       theme: serializeTheme(updated),
-      message: 'Domain theme & brand logo updated across GLORY BIBLE!',
+      message: isAdmin
+        ? 'Domain theme & web logo updated across GLORY BIBLE!'
+        : 'Web logo updated across GLORY BIBLE!',
     });
   } catch (err) {
     return NextResponse.json(

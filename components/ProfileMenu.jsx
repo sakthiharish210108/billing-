@@ -437,9 +437,9 @@ export default function ProfileMenu({ user, onSignOut }) {
                 />
               )}
 
-              {/* Admin-Only 60-30-10 Domain Theme & Brand Logo Customizer Triggers */}
-              {isAdmin && (
-                <div className="space-y-2 mt-2">
+              {/* Web Page Logo (Accessible to Everyone) + Admin-Only 60-30-10 Theme */}
+              <div className="space-y-2 mt-2">
+                {isAdmin && (
                   <button
                     type="button"
                     onClick={() => {
@@ -480,80 +480,50 @@ export default function ProfileMenu({ user, onSignOut }) {
                       />
                     </div>
                   </button>
+                )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setThemeInitialTab('logo');
-                      setThemeOpen(true);
-                    }}
-                    className="w-full rounded-2xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 p-3 flex items-center justify-between gap-2 transition"
-                  >
-                    <div className="flex items-center gap-2.5 text-left">
-                      <div className="h-8 w-8 rounded-xl bg-white border border-amber-200 flex items-center justify-center shrink-0">
-                        <ImageIcon className="h-4 w-4 text-amber-600" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">
-                          Customize &amp; Change Logo
-                        </p>
-                        <p className="text-[10px] text-slate-500">
-                          Shape: {(theme.logoShape || 'circle').toUpperCase()} · Upload custom logo
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold text-amber-800 bg-white border border-amber-200 px-2 py-0.5 rounded-lg shrink-0">
-                      Change
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Footer Actions */}
-            <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
-              {isAdmin ? (
                 <button
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
-                    setEditOpen(true);
+                    setThemeInitialTab('logo');
+                    setThemeOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-semibold shadow-sm transition"
+                  className="w-full rounded-2xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 p-3 flex items-center justify-between gap-2 transition"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit Profile
+                  <div className="flex items-center gap-2.5 text-left">
+                    <div className="h-8 w-8 rounded-xl bg-white border border-amber-200 flex items-center justify-center shrink-0">
+                      <ImageIcon className="h-4 w-4 text-amber-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-extrabold text-slate-900">
+                        Change Web Page Logo
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        Anyone can customize · {(theme.logoShape || 'circle').toUpperCase()}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-amber-800 bg-white border border-amber-200 px-2 py-0.5 rounded-lg shrink-0">
+                    Change
+                  </span>
                 </button>
-              ) : (
-                <div className="flex items-center gap-1.5">
-                  <label className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition">
-                    <Upload className="h-3 w-3" />
-                    {uploading
-                      ? 'Saving...'
-                      : profile?.avatarUrl
-                        ? 'Change Photo'
-                        : 'Add Photo'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleAvatarUpload}
-                      className="hidden"
-                    />
-                  </label>
-                  {profile?.avatarUrl && (
-                    <button
-                      type="button"
-                      disabled={uploading}
-                      onClick={handleRemoveAvatar}
-                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-60"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      Remove
-                    </button>
-                  )}
-                </div>
-              )}
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setEditOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-semibold shadow-sm transition"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {isAdmin ? 'Edit Profile' : 'Edit Photo'}
+              </button>
 
               <button
                 type="button"
@@ -568,9 +538,8 @@ export default function ProfileMenu({ user, onSignOut }) {
         )}
       </div>
 
-      {/* Edit Profile Modal (Admin) — portaled to body above all stacking contexts */}
+      {/* Edit Profile / Profile Photo Modal — portaled above all stacking contexts */}
       {editOpen &&
-        isAdmin &&
         typeof document !== 'undefined' &&
         createPortal(
           <div className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4 overflow-y-auto">
@@ -578,7 +547,7 @@ export default function ProfileMenu({ user, onSignOut }) {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  User & Shop Profile Settings
+                  {isAdmin ? 'User & Shop Profile Settings' : 'Edit Profile Photo'}
                 </h3>
                 <p className="text-xs text-slate-500">{displayEmail}</p>
               </div>
@@ -591,6 +560,60 @@ export default function ProfileMenu({ user, onSignOut }) {
               </button>
             </div>
 
+            {!isAdmin ? (
+              <div className="space-y-5">
+                <div className="flex items-center gap-4 rounded-2xl bg-slate-50 border border-slate-200 p-4">
+                  {form.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={form.avatarUrl}
+                      alt="Avatar"
+                      className="h-16 w-16 rounded-2xl object-cover border border-slate-200"
+                    />
+                  ) : (
+                    <div className="h-16 w-16 rounded-2xl bg-indigo-100 text-indigo-700 text-lg font-bold flex items-center justify-center">
+                      {initials || 'GB'}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploading
+                        ? 'Uploading...'
+                        : form.avatarUrl
+                          ? 'Change Photo'
+                          : 'Upload Photo'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleAvatarUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {form.avatarUrl && (
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        onClick={handleRemoveAvatar}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 text-xs font-semibold text-rose-700 disabled:opacity-60"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove Photo
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setEditOpen(false)}
+                    className="rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-semibold"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : (
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 {form.avatarUrl ? (
@@ -768,13 +791,15 @@ export default function ProfileMenu({ user, onSignOut }) {
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>,
           document.body
         )}
       <ThemeStudioModal
-        open={themeOpen && isAdmin}
-        initialTab={themeInitialTab}
+        open={themeOpen}
+        canEditColors={isAdmin}
+        initialTab={isAdmin ? themeInitialTab : 'logo'}
         onClose={() => setThemeOpen(false)}
       />
     </>
