@@ -67,12 +67,17 @@ export async function PUT(request) {
     }
 
     const isAdmin = session.role === 'admin';
-    const isAvatarOnly =
-      Object.keys(body).every((k) =>
-        ['avatarUrl', 'cloudinaryPublicId'].includes(k)
-      );
+    const selfAllowedKeys = new Set([
+      'avatarUrl',
+      'cloudinaryPublicId',
+      'currentPassword',
+      'newPassword',
+    ]);
+    const isSelfUpdateOnly = Object.keys(body).every((k) =>
+      selfAllowedKeys.has(k)
+    );
 
-    if (!isAdmin && !isAvatarOnly) {
+    if (!isAdmin && !isSelfUpdateOnly) {
       return NextResponse.json(
         { error: 'Only administrators can modify full organization profile details.' },
         { status: 403 }

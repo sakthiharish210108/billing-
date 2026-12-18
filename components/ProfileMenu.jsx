@@ -56,6 +56,7 @@ export default function ProfileMenu({ user, onSignOut }) {
     cloudinaryPublicId: '',
     currentPassword: '',
     newPassword: '',
+    confirmPassword: '',
   });
 
   const loadProfile = useCallback(async () => {
@@ -188,18 +189,41 @@ export default function ProfileMenu({ user, onSignOut }) {
 
   async function handleSaveProfile(e) {
     e.preventDefault();
+    if (form.newPassword.trim()) {
+      if (form.newPassword.trim().length < 6) {
+        showToast({
+          type: 'error',
+          message: 'New password must be at least 6 characters.',
+        });
+        return;
+      }
+      if (form.newPassword !== form.confirmPassword) {
+        showToast({
+          type: 'error',
+          message: 'New password and Confirm password do not match.',
+        });
+        return;
+      }
+    }
+
     setSaving(true);
     try {
-      const payload = {
-        name: form.name,
-        phone: form.phone,
-        designation: form.designation,
-        address: form.address,
-        shopName: form.shopName,
-        gstin: form.gstin,
-        avatarUrl: form.avatarUrl,
-        cloudinaryPublicId: form.cloudinaryPublicId,
-      };
+      const payload = isAdmin
+        ? {
+            name: form.name,
+            phone: form.phone,
+            designation: form.designation,
+            address: form.address,
+            shopName: form.shopName,
+            gstin: form.gstin,
+            avatarUrl: form.avatarUrl,
+            cloudinaryPublicId: form.cloudinaryPublicId,
+          }
+        : {
+            avatarUrl: form.avatarUrl,
+            cloudinaryPublicId: form.cloudinaryPublicId,
+          };
+
       if (form.newPassword.trim()) {
         payload.currentPassword = form.currentPassword;
         payload.newPassword = form.newPassword;
@@ -216,9 +240,19 @@ export default function ProfileMenu({ user, onSignOut }) {
         return;
       }
       setProfile(json.profile);
-      setForm((prev) => ({ ...prev, currentPassword: '', newPassword: '' }));
+      setForm((prev) => ({
+        ...prev,
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      }));
       setEditOpen(false);
-      showToast({ type: 'success', message: 'Profile updated successfully.' });
+      showToast({
+        type: 'success',
+        message: form.newPassword.trim()
+          ? 'Profile & password updated successfully!'
+          : 'Profile updated successfully.',
+      });
     } catch {
       showToast({ type: 'error', message: 'Network error updating profile.' });
     } finally {
@@ -522,7 +556,7 @@ export default function ProfileMenu({ user, onSignOut }) {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-semibold shadow-sm transition"
               >
                 <Pencil className="h-3.5 w-3.5" />
-                {isAdmin ? 'Edit Profile' : 'Edit Photo'}
+                Edit Profile
               </button>
 
               <button
@@ -547,9 +581,11 @@ export default function ProfileMenu({ user, onSignOut }) {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  {isAdmin ? 'User & Shop Profile Settings' : 'Edit Profile Photo'}
+                  {isAdmin
+                    ? 'User & Shop Profile Settings'
+                    : 'Profile Photo & Password Settings'}
                 </h3>
-                <p className="text-xs text-slate-500">{displayEmail}</p>
+                <p className="text-xs text-slate-500">{displayEmail} · Role: {displayRole.toUpperCase()}</p>
               </div>
               <button
                 type="button"
@@ -560,60 +596,6 @@ export default function ProfileMenu({ user, onSignOut }) {
               </button>
             </div>
 
-            {!isAdmin ? (
-              <div className="space-y-5">
-                <div className="flex items-center gap-4 rounded-2xl bg-slate-50 border border-slate-200 p-4">
-                  {form.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={form.avatarUrl}
-                      alt="Avatar"
-                      className="h-16 w-16 rounded-2xl object-cover border border-slate-200"
-                    />
-                  ) : (
-                    <div className="h-16 w-16 rounded-2xl bg-indigo-100 text-indigo-700 text-lg font-bold flex items-center justify-center">
-                      {initials || 'GB'}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    <label className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer">
-                      <Upload className="h-3.5 w-3.5" />
-                      {uploading
-                        ? 'Uploading...'
-                        : form.avatarUrl
-                          ? 'Change Photo'
-                          : 'Upload Photo'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleAvatarUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    {form.avatarUrl && (
-                      <button
-                        type="button"
-                        disabled={uploading}
-                        onClick={handleRemoveAvatar}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 text-xs font-semibold text-rose-700 disabled:opacity-60"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove Photo
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setEditOpen(false)}
-                    className="rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-semibold"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            ) : (
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 {form.avatarUrl ? (
@@ -657,96 +639,105 @@ export default function ProfileMenu({ user, onSignOut }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="text"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="+91 98..."
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                  />
-                </div>
-              </div>
+              {isAdmin && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Phone Number
+                      </label>
+                      <input
+                        type="text"
+                        value={form.phone}
+                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        placeholder="+91 98..."
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Designation
-                  </label>
-                  <input
-                    type="text"
-                    value={form.designation}
-                    onChange={(e) =>
-                      setForm({ ...form, designation: e.target.value })
-                    }
-                    placeholder="Administrator"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Organization / Shop Name
-                  </label>
-                  <input
-                    type="text"
-                    value={form.shopName}
-                    onChange={(e) =>
-                      setForm({ ...form, shopName: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Designation
+                      </label>
+                      <input
+                        type="text"
+                        value={form.designation}
+                        onChange={(e) =>
+                          setForm({ ...form, designation: e.target.value })
+                        }
+                        placeholder="Administrator"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Organization / Shop Name
+                      </label>
+                      <input
+                        type="text"
+                        value={form.shopName}
+                        onChange={(e) =>
+                          setForm({ ...form, shopName: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    GSTIN (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.gstin}
-                    onChange={(e) => setForm({ ...form, gstin: e.target.value })}
-                    placeholder="33AABCG1234A1Z5"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase outline-none focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Address
-                  </label>
-                  <input
-                    type="text"
-                    value={form.address}
-                    onChange={(e) =>
-                      setForm({ ...form, address: e.target.value })
-                    }
-                    placeholder="Chennai, Tamil Nadu"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        GSTIN (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.gstin}
+                        onChange={(e) => setForm({ ...form, gstin: e.target.value })}
+                        placeholder="33AABCG1234A1Z5"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Address
+                      </label>
+                      <input
+                        type="text"
+                        value={form.address}
+                        onChange={(e) =>
+                          setForm({ ...form, address: e.target.value })
+                        }
+                        placeholder="Chennai, Tamil Nadu"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
-              <div className="pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Change My Password — available to Admin, User, and Auditor */}
+              <div className="pt-3 border-t border-slate-200 space-y-3">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                  <KeyRound className="h-3.5 w-3.5 text-indigo-600" />
+                  Change Account Password
+                </p>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Current Password (to change)
+                    Current Password
                   </label>
                   <input
                     type="password"
@@ -754,23 +745,39 @@ export default function ProfileMenu({ user, onSignOut }) {
                     onChange={(e) =>
                       setForm({ ...form, currentPassword: e.target.value })
                     }
-                    placeholder="Leave blank to keep"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none"
+                    placeholder="Enter current password to change"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    New Password
-                  </label>
-                  <input
-                    type="password"
-                    value={form.newPassword}
-                    onChange={(e) =>
-                      setForm({ ...form, newPassword: e.target.value })
-                    }
-                    placeholder="Min 6 characters"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      New Password
+                    </label>
+                    <input
+                      type="password"
+                      value={form.newPassword}
+                      onChange={(e) =>
+                        setForm({ ...form, newPassword: e.target.value })
+                      }
+                      placeholder="Min 6 characters"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Confirm New Password
+                    </label>
+                    <input
+                      type="password"
+                      value={form.confirmPassword}
+                      onChange={(e) =>
+                        setForm({ ...form, confirmPassword: e.target.value })
+                      }
+                      placeholder="Re-enter new password"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -787,11 +794,10 @@ export default function ProfileMenu({ user, onSignOut }) {
                   disabled={saving || uploading}
                   className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-semibold disabled:opacity-60"
                 >
-                  {saving ? 'Saving...' : 'Save Profile'}
+                  {saving ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>
-            )}
           </div>
         </div>,
           document.body
