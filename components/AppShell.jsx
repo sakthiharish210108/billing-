@@ -37,7 +37,13 @@ const NAV_ITEMS = [
   { href: '/auditor', label: 'Auditor Hub', icon: ClipboardCheck },
 ];
 
-export default function AppShell({ user, children, onCategoryCreated }) {
+export default function AppShell({
+  user,
+  children,
+  onCategoryCreated,
+  lockViewport = false,
+  hideHeader = false,
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { showToast } = useToast();
@@ -152,7 +158,11 @@ export default function AppShell({ user, children, onCategoryCreated }) {
     (birthdayAlerts.today?.length || 0) + (birthdayAlerts.upcoming?.length || 0);
 
   return (
-    <div className="min-h-screen flex gb-shell-canvas overflow-x-hidden">
+    <div
+      className={`${
+        lockViewport ? 'h-screen overflow-hidden' : 'min-h-screen overflow-x-hidden'
+      } flex gb-shell-canvas`}
+    >
       {/* On-Demand Slide-Out Navigation Sidebar (Desktop & Mobile — opens when Menu button is clicked) */}
       {sidebarOpen && (
         <div className="no-print fixed inset-0 z-50 flex">
@@ -254,9 +264,17 @@ export default function AppShell({ user, children, onCategoryCreated }) {
       )}
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        {/* Top Navigation Bar — scrolls naturally with page */}
-        <header className="no-print relative z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div
+        className={`flex-1 flex flex-col min-w-0 ${
+          lockViewport ? 'h-full overflow-hidden' : 'overflow-x-hidden'
+        }`}
+      >
+        {/* Top Navigation Bar — hidden when lockViewport + hideHeader (e.g. scrolling Customers details) */}
+        <header
+          className={`no-print relative z-40 shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 ${
+            lockViewport && hideHeader ? 'hidden' : ''
+          }`}
+        >
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -489,7 +507,13 @@ export default function AppShell({ user, children, onCategoryCreated }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto overflow-x-hidden gb-page-header">
+        <main
+          className={`flex-1 max-w-7xl w-full mx-auto gb-page-header ${
+            lockViewport
+              ? 'min-h-0 flex flex-col overflow-hidden p-3 sm:p-5'
+              : 'p-4 sm:p-6 overflow-x-hidden'
+          }`}
+        >
           {children}
         </main>
       </div>

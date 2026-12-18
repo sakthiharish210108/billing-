@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import {
@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Download,
   MessageCircle,
+  ChevronUp,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import BirthdayWishModal from '@/components/BirthdayWishModal';
@@ -85,6 +86,38 @@ export default function CustomersClient({ user, initialView = 'all' }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [wishCustomer, setWishCustomer] = useState(null);
+
+  const [detailsScrolled, setDetailsScrolled] = useState(false);
+  const detailsScrollRef = useRef(null);
+  const lastCollapseTsRef = useRef(0);
+
+  function handleDetailsScroll(e) {
+    const top = e.currentTarget.scrollTop;
+    if (top > 10 && !detailsScrolled) {
+      lastCollapseTsRef.current = Date.now();
+      setDetailsScrolled(true);
+    }
+  }
+
+  function handleDetailsWheel(e) {
+    const el = detailsScrollRef.current;
+    if (!el) return;
+    if (
+      detailsScrolled &&
+      e.deltaY < -6 &&
+      el.scrollTop <= 2 &&
+      Date.now() - lastCollapseTsRef.current > 350
+    ) {
+      setDetailsScrolled(false);
+    }
+  }
+
+  function restoreHeader() {
+    setDetailsScrolled(false);
+    if (detailsScrollRef.current) {
+      detailsScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
 
   const loadCustomers = useCallback(async () => {
     setLoading(true);
@@ -327,34 +360,36 @@ export default function CustomersClient({ user, initialView = 'all' }) {
   }
 
   return (
-    <AppShell user={user}>
-      <div className="space-y-6 w-full max-w-full overflow-x-hidden">
-        {/* Top Title + Search Section — scrolls away naturally as you scroll down */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Customers &amp; Purchase History
-            </h2>
-            <p className="text-sm text-slate-500">
-              Personal details, DOB birthday notifications, items bought, and total spend
-            </p>
-          </div>
-          {canCreateOrEdit && (
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-xl gb-accent-btn px-4 py-2 text-xs sm:text-sm font-bold shadow-sm self-start sm:self-auto"
-            >
-              <Plus className="h-4 w-4" />
-              Add Customer
-            </button>
-          )}
-        </div>
+    <AppShell user={user} lockViewport hideHeader={detailsScrolled}>
+      <div className="flex-1 min-h-0 flex flex-col gap-3.5 w-full max-w-full overflow-hidden">
+        {/* Top Title + Birthday + Search Header — hidden while scrolling Customer Details List */}
+        {!detailsScrolled && (
+          <div className="shrink-0 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900">
+                  Customers &amp; Purchase History
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Personal details, DOB birthday notifications, items bought, and total spend
+                </p>
+              </div>
+              {canCreateOrEdit && (
+                <button
+                  type="button"
+                  onClick={openCreate}
+                  className="inline-flex items-center gap-1.5 rounded-xl gb-accent-btn px-4 py-2 text-xs sm:text-sm font-bold shadow-sm self-start sm:self-auto"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Customer
+                </button>
+              )}
+            </div>
 
-        {/* Live Birthday Notifications Banner — Click any birthday customer to open full details page */}
-        {((birthdayAlerts.today?.length || 0) > 0 ||
-          (birthdayAlerts.upcoming?.length || 0) > 0) && (
-          <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 via-rose-50/70 to-indigo-50 p-4 shadow-sm space-y-2.5">
+            {/* Live Birthday Notifications Banner — Click any birthday customer to open full details page */}
+            {((birthdayAlerts.today?.length || 0) > 0 ||
+              (birthdayAlerts.upcoming?.length || 0) > 0) && (
+              <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 via-rose-50/70 to-indigo-50 p-3.5 shadow-sm space-y-2 max-h-32 overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-2 text-amber-950 font-extrabold text-sm">
               <div className="flex items-center gap-2">
                 <Cake className="h-4 w-4 text-rose-600" />
@@ -444,22 +479,24 @@ export default function CustomersClient({ user, initialView = 'all' }) {
           </div>
         )}
 
-        {/* Quick Global Search */}
-        <div className="relative max-w-md">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, phone, church, or ref ID..."
-            className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm shadow-sm focus:border-indigo-500 outline-none"
-          />
-        </div>
+            {/* Quick Global Search */}
+            <div className="relative max-w-md">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by name, phone, church, or ref ID..."
+                className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2 text-sm shadow-sm focus:border-indigo-500 outline-none"
+              />
+            </div>
+          </div>
+        )}
 
-        {/* Customers Table Card — Horizontal scroll strictly inside this wrapper */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+        {/* Customers Table Card — Vertical + Horizontal scroll strictly inside this card */}
+        <div className="flex-1 min-h-0 flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
           {/* Table Toolbar with Top-Right Filter Button */}
-          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm sm:text-base font-bold text-slate-900">
                 Customer Details List
@@ -470,7 +507,18 @@ export default function CustomersClient({ user, initialView = 'all' }) {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {detailsScrolled && (
+                <button
+                  type="button"
+                  onClick={restoreHeader}
+                  className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 px-3 py-2 text-xs font-bold text-indigo-700"
+                  title="Show top navigation & search header"
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  Show Header
+                </button>
+              )}
               {activeFilterCount > 0 && (
                 <button
                   type="button"
@@ -513,10 +561,15 @@ export default function CustomersClient({ user, initialView = 'all' }) {
             </div>
           </div>
 
-          {/* Table-Only Horizontal Scroll Container */}
-          <div className="w-full overflow-x-auto">
+          {/* Table-Only Vertical & Horizontal Scroll Container */}
+          <div
+            ref={detailsScrollRef}
+            onScroll={handleDetailsScroll}
+            onWheel={handleDetailsWheel}
+            className="flex-1 min-h-0 w-full overflow-auto gb-details-scrollbar"
+          >
             <table className="w-full min-w-[1060px] text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200 shadow-[0_1px_0_0_rgba(226,232,240,1)]">
                 <tr>
                   <th className="px-4 py-3 text-left">Customer</th>
                   <th className="px-4 py-3 text-left">Phone</th>
