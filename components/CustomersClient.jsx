@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
 import {
   Plus,
   Search,
@@ -15,10 +16,11 @@ import {
   Calendar,
   SlidersHorizontal,
   RotateCcw,
+  Download,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import { useToast } from '@/components/ToastContext';
-import { formatINR } from '@/lib/gst';
+import { formatDateIN, formatINR } from '@/lib/gst';
 
 const EMPTY_FORM = {
   name: '',
@@ -272,6 +274,55 @@ export default function CustomersClient({ user, initialView = 'all' }) {
     }
   }
 
+  function handleExportCustomers() {
+    if (filteredCustomers.length === 0) {
+      showToast({
+        type: 'error',
+        message: 'No customers in the current list to export.',
+      });
+      return;
+    }
+
+    const rows = filteredCustomers.map((c, idx) => ({
+      'S.No': idx + 1,
+      Name: c.name || '',
+      Phone: c.phone || '',
+      Email: c.email || '',
+      'Date of Birth': c.formattedDob || c.dob || '',
+      Age: c.birthdayStatus?.age ?? '',
+      Gender: c.gender || '',
+      'Church / Organization': c.churchOrOrg || '',
+      Address: c.address || '',
+      'Reference ID': c.referenceId || '',
+      'Things Purchased':
+        (c.purchasedItems || [])
+          .map((it) => `${it.name} x${it.qty} (${formatINR(it.totalAmount)})`)
+          .join('; ') || 'None',
+      Orders: c.orderCount ?? c.totalOrders ?? 0,
+      'Total Bought (₹)': Number(
+        (c.computedTotalSpent ?? c.totalSpent ?? 0).toFixed(2)
+      ),
+      'Last Purchase Date': c.lastPurchaseAt ? formatDateIN(c.lastPurchaseAt) : '',
+      Notes: c.notes || '',
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, 'Customers');
+
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const isFiltered = activeFilterCount > 0 || search.trim().length > 0;
+    const filename = isFiltered
+      ? `glory-bible-customers-filtered-${dateTag}.xlsx`
+      : `glory-bible-customers-${dateTag}.xlsx`;
+
+    XLSX.writeFile(wb, filename);
+    showToast({
+      type: 'success',
+      message: `Exported ${filteredCustomers.length} customer(s) to Excel.`,
+    });
+  }
+
   return (
     <AppShell user={user}>
       <div className="space-y-6 w-full max-w-full overflow-x-hidden">
@@ -407,6 +458,18 @@ export default function CustomersClient({ user, initialView = 'all' }) {
                   Reset
                 </button>
               )}
+              <button
+                type="button"
+                onClick={handleExportCustomers}
+                disabled={loading || filteredCustomers.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3.5 py-2 text-xs font-bold transition disabled:opacity-50"
+                title="Export all currently filtered/shown customers to Excel"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>
+                  Export List ({filteredCustomers.length})
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => setShowFilters((prev) => !prev)}

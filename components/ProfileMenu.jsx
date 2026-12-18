@@ -23,6 +23,7 @@ import {
   Sparkles,
   KeyRound,
   Palette,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastContext';
 import { useDomainTheme } from '@/components/ThemeContext';
@@ -38,6 +39,7 @@ export default function ProfileMenu({ user, onSignOut }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [themeInitialTab, setThemeInitialTab] = useState('colors');
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [profile, setProfile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -435,47 +437,77 @@ export default function ProfileMenu({ user, onSignOut }) {
                 />
               )}
 
-              {/* Admin-Only 60-30-10 Domain Theme Customizer Trigger */}
+              {/* Admin-Only 60-30-10 Domain Theme & Brand Logo Customizer Triggers */}
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setThemeOpen(true);
-                  }}
-                  className="w-full mt-2 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 to-teal-50/80 hover:from-indigo-100 hover:to-teal-100 p-3 flex items-center justify-between gap-2 transition"
-                >
-                  <div className="flex items-center gap-2.5 text-left">
-                    <div className="h-8 w-8 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                      <Palette className="h-4 w-4 text-indigo-600" />
+                <div className="space-y-2 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setThemeInitialTab('colors');
+                      setThemeOpen(true);
+                    }}
+                    className="w-full rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 to-teal-50/80 hover:from-indigo-100 hover:to-teal-100 p-3 flex items-center justify-between gap-2 transition"
+                  >
+                    <div className="flex items-center gap-2.5 text-left">
+                      <div className="h-8 w-8 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                        <Palette className="h-4 w-4 text-indigo-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900">
+                          Domain Theme (60-30-10)
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate max-w-[165px]">
+                          {theme.presetName}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-slate-900">
-                        Domain Theme (60-30-10)
-                      </p>
-                      <p className="text-[10px] text-slate-500 truncate max-w-[165px]">
-                        {theme.presetName}
-                      </p>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span
+                        className="h-4 w-5 rounded border border-slate-300"
+                        style={{ backgroundColor: theme.primary60 }}
+                        title="Main 60%"
+                      />
+                      <span
+                        className="h-4 w-4 rounded border border-slate-300"
+                        style={{ backgroundColor: theme.secondary30 }}
+                        title="Second 30%"
+                      />
+                      <span
+                        className="h-4 w-3 rounded border border-slate-300"
+                        style={{ backgroundColor: theme.accent10 }}
+                        title="Accent 10%"
+                      />
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span
-                      className="h-4 w-5 rounded border border-slate-300"
-                      style={{ backgroundColor: theme.primary60 }}
-                      title="Main 60%"
-                    />
-                    <span
-                      className="h-4 w-4 rounded border border-slate-300"
-                      style={{ backgroundColor: theme.secondary30 }}
-                      title="Second 30%"
-                    />
-                    <span
-                      className="h-4 w-3 rounded border border-slate-300"
-                      style={{ backgroundColor: theme.accent10 }}
-                      title="Accent 10%"
-                    />
-                  </div>
-                </button>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setThemeInitialTab('logo');
+                      setThemeOpen(true);
+                    }}
+                    className="w-full rounded-2xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 p-3 flex items-center justify-between gap-2 transition"
+                  >
+                    <div className="flex items-center gap-2.5 text-left">
+                      <div className="h-8 w-8 rounded-xl bg-white border border-amber-200 flex items-center justify-center shrink-0">
+                        <ImageIcon className="h-4 w-4 text-amber-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900">
+                          Customize &amp; Change Logo
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          Shape: {(theme.logoShape || 'circle').toUpperCase()} · Upload custom logo
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold text-amber-800 bg-white border border-amber-200 px-2 py-0.5 rounded-lg shrink-0">
+                      Change
+                    </span>
+                  </button>
+                </div>
               )}
             </div>
 
@@ -742,6 +774,7 @@ export default function ProfileMenu({ user, onSignOut }) {
         )}
       <ThemeStudioModal
         open={themeOpen && isAdmin}
+        initialTab={themeInitialTab}
         onClose={() => setThemeOpen(false)}
       />
     </>

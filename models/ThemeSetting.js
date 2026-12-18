@@ -27,6 +27,21 @@ const themeSettingSchema = new mongoose.Schema(
       default: '#14B8A6',
       trim: true,
     },
+    logoUrl: {
+      type: String,
+      default: '/images/glory-bible-logo.jpg',
+      trim: true,
+    },
+    logoShape: {
+      type: String,
+      enum: ['circle', 'rounded', 'square'],
+      default: 'circle',
+    },
+    logoFit: {
+      type: String,
+      enum: ['cover', 'contain'],
+      default: 'cover',
+    },
     updatedBy: {
       type: String,
       default: '',
