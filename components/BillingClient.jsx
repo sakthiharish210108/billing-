@@ -20,6 +20,11 @@ import { useToast } from '@/components/ToastContext';
 import { calculateInclusiveGst, formatDateIN, formatINR } from '@/lib/gst';
 
 const PAYMENT_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
+const PRODUCTS_PAGE_SIZE = 20;
+
+function normalizePhone(val) {
+  return String(val || '').replace(/\D/g, '').slice(-10);
+}
 
 export default function BillingClient({ user, initialCustomerId = '' }) {
   const { showToast } = useToast();
@@ -28,18 +33,27 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
   const [customers, setCustomers] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState(initialCustomerId);
   const [products, setProducts] = useState([]);
+  const [productPage, setProductPage] = useState(1);
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
+
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [activeInvoice, setActiveInvoice] = useState(null);
 
-  // Shop & customer bill state
-  const [customerName, setCustomerName] = useState('');
+  // Shop & customer bill state — phone entered first for auto-detection
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerName, setCustomerName] = useState('');
   const [customerDob, setCustomerDob] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerChurch, setCustomerChurch] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
+  const [phoneMatchStatus, setPhoneMatchStatus] = useState('idle'); // 'idle' | 'existing' | 'new'
+  const [matchedCustomerInfo, setMatchedCustomerInfo] = useState(null);
+
   const [shopPaymentMode, setShopPaymentMode] = useState('Cash');
   const [shopRefId, setShopRefId] = useState('');
   const [productQuery, setProductQuery] = useState('');
@@ -57,23 +71,53 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
+  const loadProductsPage = useCallback(async ({ pageNum = 1, query = '', append = false } = {}) => {
+    if (append) {
+      setLoadingMoreProducts(true);
+    } else {
+      setLoadingProducts(true);
+    }
+    try {
+      const params = new URLSearchParams({
+        page: String(pageNum),
+        limit: String(PRODUCTS_PAGE_SIZE),
+      });
+      if (query.trim()) params.set('search', query.trim());
+      const res = await fetch(`/api/products?${params.toString()}`);
+      const json = await res.json();
+      if (!res.ok) return;
+
+      const batch = json.products || [];
+      setProducts((prev) => {
+        if (!append) return batch;
+        const seen = new Set(prev.map((p) => p._id));
+        return [...prev, ...batch.filter((p) => !seen.has(p._id))];
+      });
+      setProductPage(pageNum);
+      setHasMoreProducts(Boolean(json.hasMore));
+      setTotalProducts(json.total ?? batch.length);
+    } catch {
+      // Ignore transient query errors
+    } finally {
+      setLoadingProducts(false);
+      setLoadingMoreProducts(false);
+    }
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cRes, pRes, iRes] = await Promise.all([
+      const [cRes, iRes] = await Promise.all([
         fetch('/api/customers'),
-        fetch('/api/products'),
         fetch('/api/invoices'),
       ]);
-      const [cJson, pJson, iJson] = await Promise.all([
+      const [cJson, iJson] = await Promise.all([
         cRes.json(),
-        pRes.json(),
         iRes.json(),
       ]);
 
       const loadedCustomers = cJson.customers || [];
       setCustomers(loadedCustomers);
-      setProducts(pJson.products || []);
       setInvoices(iJson.invoices || []);
 
       if (initialCustomerId) {
@@ -86,6 +130,8 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
           setCustomerEmail(pre.email || '');
           setCustomerChurch(pre.churchOrOrg || '');
           setCustomerAddress(pre.address || '');
+          setPhoneMatchStatus('existing');
+          setMatchedCustomerInfo(pre);
         }
       }
     } catch {
@@ -99,6 +145,74 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
     loadData();
   }, [loadData]);
 
+  // Debounced server-side product search so 1000+ products scroll-load cleanly
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadProductsPage({ pageNum: 1, query: productQuery, append: false });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [productQuery, loadProductsPage]);
+
+  function handleProductsScroll(e) {
+    const el = e.currentTarget;
+    if (!hasMoreProducts || loadingMoreProducts || loadingProducts) return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+      loadProductsPage({
+        pageNum: productPage + 1,
+        query: productQuery,
+        append: true,
+      });
+    }
+  }
+
+  function applyMatchedCustomer(found) {
+    setSelectedCustomerId(found._id);
+    setCustomerName(found.name || '');
+    setCustomerPhone(found.phone || '');
+    setCustomerDob(found.dob || '');
+    setCustomerEmail(found.email || '');
+    setCustomerChurch(found.churchOrOrg || '');
+    setCustomerAddress(found.address || '');
+    setPhoneMatchStatus('existing');
+    setMatchedCustomerInfo(found);
+  }
+
+  function handlePhoneChange(rawPhone) {
+    setCustomerPhone(rawPhone);
+    const digits = normalizePhone(rawPhone);
+    if (digits.length < 7) {
+      setPhoneMatchStatus('idle');
+      setMatchedCustomerInfo(null);
+      if (selectedCustomerId) {
+        setSelectedCustomerId('');
+      }
+      return;
+    }
+
+    const exact = customers.find((c) => normalizePhone(c.phone) === digits);
+    if (exact) {
+      applyMatchedCustomer(exact);
+      return;
+    }
+
+    if (digits.length >= 10) {
+      // Clear auto-filled fields only if we previously matched another customer
+      if (phoneMatchStatus === 'existing') {
+        setCustomerName('');
+        setCustomerDob('');
+        setCustomerEmail('');
+        setCustomerChurch('');
+        setCustomerAddress('');
+      }
+      setSelectedCustomerId('');
+      setMatchedCustomerInfo(null);
+      setPhoneMatchStatus('new');
+    } else {
+      setPhoneMatchStatus('idle');
+      setMatchedCustomerInfo(null);
+    }
+  }
+
   function handleSelectCustomer(id) {
     setSelectedCustomerId(id);
     if (!id) {
@@ -108,16 +222,13 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
       setCustomerEmail('');
       setCustomerChurch('');
       setCustomerAddress('');
+      setPhoneMatchStatus('idle');
+      setMatchedCustomerInfo(null);
       return;
     }
     const found = customers.find((c) => c._id === id);
     if (found) {
-      setCustomerName(found.name || '');
-      setCustomerPhone(found.phone || '');
-      setCustomerDob(found.dob || '');
-      setCustomerEmail(found.email || '');
-      setCustomerChurch(found.churchOrOrg || '');
-      setCustomerAddress(found.address || '');
+      applyMatchedCustomer(found);
     }
   }
 
@@ -281,9 +392,14 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
       setCustomerEmail('');
       setCustomerChurch('');
       setCustomerAddress('');
+      setPhoneMatchStatus('idle');
+      setMatchedCustomerInfo(null);
       setShopRefId('');
       setActiveInvoice(json.invoice);
-      await loadData();
+      await Promise.all([
+        loadData(),
+        loadProductsPage({ pageNum: 1, query: productQuery, append: false }),
+      ]);
     } catch {
       showToast({ type: 'error', message: 'Failed to generate shop bill.' });
     } finally {
@@ -369,70 +485,100 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
                     )}
                   </div>
 
-                  {/* Live Top-Ranked Product Suggestions */}
+                  {/* Live Top-Ranked Product Suggestions (Infinite Scroll Ready) */}
                   {(searchFocused || productQuery.trim().length > 0) && (
-                    <div className="mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden max-h-64 overflow-y-auto divide-y divide-slate-100">
-                      {rankedProducts.length === 0 ? (
+                    <div
+                      onScroll={handleProductsScroll}
+                      className="mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden max-h-72 overflow-y-auto divide-y divide-slate-100"
+                    >
+                      {loadingProducts && rankedProducts.length === 0 ? (
+                        <div className="px-4 py-4 text-xs text-slate-500">
+                          Searching catalog...
+                        </div>
+                      ) : rankedProducts.length === 0 ? (
                         <div className="px-4 py-3 text-xs text-slate-500">
                           No matching items found for &ldquo;{productQuery}&rdquo;.
                         </div>
                       ) : (
-                        rankedProducts.slice(0, 8).map((p, idx) => {
-                          const outOfStock = p.stockQty <= 0;
-                          return (
-                            <button
-                              key={p._id}
-                              type="button"
-                              disabled={outOfStock}
-                              onClick={() => addProductToCart(p._id)}
-                              className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition ${
-                                outOfStock
-                                  ? 'opacity-50 cursor-not-allowed bg-slate-50'
-                                  : idx === 0 && productQuery.trim()
-                                    ? 'bg-teal-50/70 hover:bg-teal-100/70'
-                                    : 'hover:bg-slate-50'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                {p.imageUrl ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img
-                                    src={p.imageUrl}
-                                    alt={p.name}
-                                    className="h-9 w-9 rounded-lg object-cover border border-slate-200 shrink-0"
-                                  />
-                                ) : (
-                                  <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                                    <Package className="h-4 w-4 text-slate-400" />
-                                  </div>
-                                )}
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
-                                    <p className="text-sm font-semibold text-slate-900 truncate">
-                                      {p.name}
+                        <>
+                          {rankedProducts.map((p, idx) => {
+                            const outOfStock = p.stockQty <= 0;
+                            return (
+                              <button
+                                key={p._id}
+                                type="button"
+                                disabled={outOfStock}
+                                onClick={() => addProductToCart(p._id)}
+                                className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition ${
+                                  outOfStock
+                                    ? 'opacity-50 cursor-not-allowed bg-slate-50'
+                                    : idx === 0 && productQuery.trim()
+                                      ? 'bg-teal-50/70 hover:bg-teal-100/70'
+                                      : 'hover:bg-slate-50'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {p.imageUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={p.imageUrl}
+                                      alt={p.name}
+                                      className="h-9 w-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                                      <Package className="h-4 w-4 text-slate-400" />
+                                    </div>
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <p className="text-sm font-semibold text-slate-900 truncate">
+                                        {p.name}
+                                      </p>
+                                      {idx === 0 && productQuery.trim() && !outOfStock && (
+                                        <span className="rounded-full bg-teal-600 text-white px-2 py-0.5 text-[10px] font-bold uppercase shrink-0">
+                                          Top Match
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] font-mono text-slate-400">
+                                      {p.sku} · Stock: {p.stockQty}
                                     </p>
-                                    {idx === 0 && productQuery.trim() && !outOfStock && (
-                                      <span className="rounded-full bg-teal-600 text-white px-2 py-0.5 text-[10px] font-bold uppercase shrink-0">
-                                        Top Match
-                                      </span>
-                                    )}
                                   </div>
-                                  <p className="text-[11px] font-mono text-slate-400">
-                                    {p.sku} · Stock: {p.stockQty}
-                                  </p>
                                 </div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <p className="text-sm font-bold text-indigo-700">
-                                  {formatINR(p.sellingPrice, { compact: true })}
-                                </p>
-                                <span className="text-[10px] font-semibold text-teal-700">
-                                  {outOfStock ? 'Out of stock' : '+ Add'}
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        })
+                                <div className="text-right shrink-0">
+                                  <p className="text-sm font-bold text-indigo-700">
+                                    {formatINR(p.sellingPrice, { compact: true })}
+                                  </p>
+                                  <span className="text-[10px] font-semibold text-teal-700">
+                                    {outOfStock ? 'Out of stock' : '+ Add'}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                          <div className="px-3.5 py-2 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500">
+                            <span>
+                              Showing {rankedProducts.length} of {totalProducts || rankedProducts.length} items
+                            </span>
+                            {hasMoreProducts && (
+                              <button
+                                type="button"
+                                disabled={loadingMoreProducts}
+                                onClick={() =>
+                                  loadProductsPage({
+                                    pageNum: productPage + 1,
+                                    query: productQuery,
+                                    append: true,
+                                  })
+                                }
+                                className="font-semibold text-indigo-600 hover:underline disabled:opacity-50"
+                              >
+                                {loadingMoreProducts ? 'Loading more...' : 'Scroll or click to load more'}
+                              </button>
+                            )}
+                          </div>
+                        </>
                       )}
                     </div>
                   )}
@@ -557,30 +703,48 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
               <div className="border-b border-slate-100 pb-3">
                 <h3 className="text-base font-bold text-slate-900">
-                  Customer & Payment Details
+                  Customer &amp; Payment Details
                 </h3>
                 <p className="text-xs text-slate-500">
-                  New customer details entered here are saved to Customers &amp; Birthday Alerts
+                  Enter mobile number first to auto-detect existing customers or register a new customer
                 </p>
               </div>
 
+              {/* 1. Phone Number First (Auto-Detects Existing Customer) */}
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
-                  <Users className="h-3.5 w-3.5 text-teal-600" />
-                  Select Saved Customer (Auto-fill)
-                </label>
-                <select
-                  value={selectedCustomerId}
-                  onChange={(e) => handleSelectCustomer(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
-                >
-                  <option value="">-- New / Walk-in Customer --</option>
-                  {customers.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name} ({c.phone})
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    1. Mobile / Phone Number
+                  </label>
+                  {phoneMatchStatus === 'existing' && (
+                    <span className="rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 text-[10px] font-extrabold uppercase">
+                      Already Existing Customer
+                    </span>
+                  )}
+                  {phoneMatchStatus === 'new' && (
+                    <span className="rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold uppercase">
+                      New Customer
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={customerPhone}
+                  onChange={(e) => handlePhoneChange(e.target.value)}
+                  placeholder="Enter 10-digit mobile (e.g. 7904081930)"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
+                />
+                {phoneMatchStatus === 'existing' && matchedCustomerInfo && (
+                  <p className="mt-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-semibold text-emerald-900">
+                    Existing customer matched: <strong>{matchedCustomerInfo.name}</strong> ·{' '}
+                    {matchedCustomerInfo.orderCount ?? matchedCustomerInfo.totalOrders ?? 0} past orders · Details auto-filled!
+                  </p>
+                )}
+                {phoneMatchStatus === 'new' && (
+                  <p className="mt-1.5 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-[11px] font-medium text-indigo-900">
+                    New number — enter details below and they will be added to Customers automatically.
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -598,16 +762,22 @@ export default function BillingClient({ user, initialCustomerId = '' }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Phone Number
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                    <Users className="h-3.5 w-3.5 text-teal-600" />
+                    Quick Pick Saved
                   </label>
-                  <input
-                    type="text"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="9876543210"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
-                  />
+                  <select
+                    value={selectedCustomerId}
+                    onChange={(e) => handleSelectCustomer(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none"
+                  >
+                    <option value="">-- Choose saved --</option>
+                    {customers.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name} ({c.phone})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

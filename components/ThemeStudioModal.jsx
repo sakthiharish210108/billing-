@@ -13,6 +13,7 @@ import {
 import {
   COLOR_SWATCHES,
   DEFAULT_THEME,
+  ELECTRIC_ACCENT_SWATCHES,
   THEME_PRESETS,
   getContrastText,
   isValidHexColor,
@@ -262,10 +263,11 @@ export default function ThemeStudioModal({ open, onClose }) {
               onChange={(hex) => handleColorChange('secondary30', hex)}
             />
             <ColorSlotEditor
-              title="3. Accent (10%)"
-              subtitle="Active Nav, Buttons & Badges"
+              title="3. Electric Accent (10%)"
+              subtitle="Active Nav, Buttons & Electric Highlights"
               value={draft.accent10}
               onChange={(hex) => handleColorChange('accent10', hex)}
+              electricSwatches={ELECTRIC_ACCENT_SWATCHES}
             />
           </div>
         </div>
@@ -310,7 +312,7 @@ export default function ThemeStudioModal({ open, onClose }) {
   );
 }
 
-function ColorSlotEditor({ title, subtitle, value, onChange }) {
+function ColorSlotEditor({ title, subtitle, value, onChange, electricSwatches = null }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
       <div>
@@ -334,6 +336,33 @@ function ColorSlotEditor({ title, subtitle, value, onChange }) {
           className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold uppercase outline-none focus:border-indigo-500"
         />
       </div>
+
+      {electricSwatches && (
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-violet-700">
+            Electric Accent Picks
+          </p>
+          <div className="grid grid-cols-8 gap-1.5">
+            {electricSwatches.map((swatch) => {
+              const selected = value.toUpperCase() === swatch.hex.toUpperCase();
+              return (
+                <button
+                  key={`el-${swatch.hex}`}
+                  type="button"
+                  onClick={() => onChange(swatch.hex)}
+                  title={`${swatch.name} (${swatch.hex})`}
+                  className={`h-6 w-full rounded-md border transition ${
+                    selected
+                      ? 'ring-2 ring-slate-900 ring-offset-1 scale-105 border-white'
+                      : 'border-slate-300 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: swatch.hex }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-8 gap-1.5">
         {COLOR_SWATCHES.map((swatch) => {

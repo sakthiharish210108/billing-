@@ -5,13 +5,20 @@ import { uploadBufferToCloudinary } from '@/lib/cloudinary';
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export async function POST(request) {
-  const { errorResponse } = await requireAuth(request, { adminOnly: true });
+  const { session, errorResponse } = await requireAuth(request);
   if (errorResponse) return errorResponse;
 
   try {
     const formData = await request.formData();
     const file = formData.get('file');
     const folder = String(formData.get('folder') || 'glory-bibbls').trim();
+
+    if (session.role !== 'admin' && !folder.includes('avatars')) {
+      return NextResponse.json(
+        { error: 'Admin access is required for shop/receipt uploads.' },
+        { status: 403 }
+      );
+    }
 
     if (!file || typeof file.arrayBuffer !== 'function') {
       return NextResponse.json(

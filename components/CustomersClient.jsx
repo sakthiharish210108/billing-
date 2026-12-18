@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Plus,
@@ -11,17 +11,14 @@ import {
   X,
   Cake,
   Phone,
-  Mail,
-  MapPin,
-  ShoppingBag,
   Eye,
-  Building2,
   Calendar,
+  SlidersHorizontal,
+  RotateCcw,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import InvoicePrintModal from '@/components/InvoicePrintModal';
 import { useToast } from '@/components/ToastContext';
-import { formatDateIN, formatINR } from '@/lib/gst';
+import { formatINR } from '@/lib/gst';
 
 const EMPTY_FORM = {
   name: '',
@@ -35,7 +32,34 @@ const EMPTY_FORM = {
   notes: '',
 };
 
-export default function CustomersClient({ user }) {
+const EMPTY_FILTERS = {
+  name: '',
+  phone: '',
+  dobMode: 'all', // 'all' | 'today' | 'upcoming' | 'month-01'..'month-12'
+  addressOrChurch: '',
+  purchasedItem: '',
+  minOrders: '',
+  minPrice: '',
+  maxPrice: '',
+  sortBy: 'recent', // 'recent' | 'name-asc' | 'name-desc' | 'price-desc' | 'price-asc' | 'orders-desc'
+};
+
+const MONTHS = [
+  ['01', 'Jan'],
+  ['02', 'Feb'],
+  ['03', 'Mar'],
+  ['04', 'Apr'],
+  ['05', 'May'],
+  ['06', 'Jun'],
+  ['07', 'Jul'],
+  ['08', 'Aug'],
+  ['09', 'Sep'],
+  ['10', 'Oct'],
+  ['11', 'Nov'],
+  ['12', 'Dec'],
+];
+
+export default function CustomersClient({ user, initialView = 'all' }) {
   const { showToast } = useToast();
   const isAdmin = user?.role === 'admin';
   const canCreateOrEdit = user?.role === 'admin' || user?.role === 'user';
@@ -45,13 +69,17 @@ export default function CustomersClient({ user }) {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // Filter toggle button on top-right of the Customer Directory table
+  const [showFilters, setShowFilters] = useState(initialView === 'birthdays');
+  const [colFilters, setColFilters] = useState({
+    ...EMPTY_FILTERS,
+    dobMode: initialView === 'birthdays' ? 'upcoming' : 'all',
+  });
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-
-  const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [activeInvoice, setActiveInvoice] = useState(null);
 
   const loadCustomers = useCallback(async () => {
     setLoading(true);
@@ -73,6 +101,113 @@ export default function CustomersClient({ user }) {
   useEffect(() => {
     loadCustomers();
   }, [loadCustomers]);
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (colFilters.name.trim()) count++;
+    if (colFilters.phone.trim()) count++;
+    if (colFilters.dobMode !== 'all') count++;
+    if (colFilters.addressOrChurch.trim()) count++;
+    if (colFilters.purchasedItem.trim()) count++;
+    if (colFilters.minOrders !== '') count++;
+    if (colFilters.minPrice !== '') count++;
+    if (colFilters.maxPrice !== '') count++;
+    if (colFilters.sortBy !== 'recent') count++;
+    return count;
+  }, [colFilters]);
+
+  const filteredCustomers = useMemo(() => {
+    const fName = colFilters.name.trim().toLowerCase();
+    const fPhone = colFilters.phone.trim().toLowerCase();
+    const fAddr = colFilters.addressOrChurch.trim().toLowerCase();
+    const fItem = colFilters.purchasedItem.trim().toLowerCase();
+    const minOrd =
+      colFilters.minOrders !== '' ? Number(colFilters.minOrders) : null;
+    const minPr =
+      colFilters.minPrice !== '' ? Number(colFilters.minPrice) : null;
+    const maxPr =
+      colFilters.maxPrice !== '' ? Number(colFilters.maxPrice) : null;
+
+    const list = customers.filter((c) => {
+      if (fName) {
+        const hay = `${c.name || ''} ${c.referenceId || ''}`.toLowerCase();
+        if (!hay.includes(fName)) return false;
+      }
+      if (fPhone && !(c.phone || '').toLowerCase().includes(fPhone)) {
+        return false;
+      }
+      if (colFilters.dobMode === 'today' && !c.birthdayStatus?.isBirthdayToday) {
+        return false;
+      }
+      if (colFilters.dobMode === 'upcoming') {
+        const d = c.birthdayStatus?.daysUntil;
+        if (d === null || d === undefined || d > 14) return false;
+      }
+      if (colFilters.dobMode.startsWith('month-')) {
+        const mm = colFilters.dobMode.replace('month-', '');
+        const dobParts = String(c.dob || '').split('-');
+        if (dobParts[1] !== mm) return false;
+      }
+      if (fAddr) {
+        const addrHay = `${c.address || ''} ${c.churchOrOrg || ''}`.toLowerCase();
+        if (!addrHay.includes(fAddr)) return false;
+      }
+      if (fItem) {
+        const itemsHay = (c.purchasedItems || [])
+          .map((i) => `${i.name} ${i.sku || ''}`)
+          .join(' ')
+          .toLowerCase();
+        if (!itemsHay.includes(fItem)) return false;
+      }
+      const orders = c.orderCount ?? c.totalOrders ?? 0;
+      if (minOrd !== null && Number.isFinite(minOrd) && orders < minOrd) {
+        return false;
+      }
+      const spent = c.computedTotalSpent ?? c.totalSpent ?? 0;
+      if (minPr !== null && Number.isFinite(minPr) && spent < minPr) {
+        return false;
+      }
+      if (maxPr !== null && Number.isFinite(maxPr) && spent > maxPr) {
+        return false;
+      }
+      return true;
+    });
+
+    const sorted = [...list];
+    switch (colFilters.sortBy) {
+      case 'name-asc':
+        sorted.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        break;
+      case 'name-desc':
+        sorted.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
+        break;
+      case 'price-desc':
+        sorted.sort(
+          (a, b) =>
+            (b.computedTotalSpent ?? b.totalSpent ?? 0) -
+            (a.computedTotalSpent ?? a.totalSpent ?? 0)
+        );
+        break;
+      case 'price-asc':
+        sorted.sort(
+          (a, b) =>
+            (a.computedTotalSpent ?? a.totalSpent ?? 0) -
+            (b.computedTotalSpent ?? b.totalSpent ?? 0)
+        );
+        break;
+      case 'orders-desc':
+        sorted.sort(
+          (a, b) =>
+            (b.orderCount ?? b.totalOrders ?? 0) -
+            (a.orderCount ?? a.totalOrders ?? 0)
+        );
+        break;
+      default:
+        break;
+    }
+
+    return sorted;
+  }, [customers, colFilters]);
 
   function openCreate() {
     setEditingId(null);
@@ -130,7 +265,6 @@ export default function CustomersClient({ user }) {
     const res = await fetch(`/api/customers/${id}`, { method: 'DELETE' });
     if (res.ok) {
       showToast({ type: 'success', message: 'Customer deleted.' });
-      if (selectedCustomer?._id === id) setSelectedCustomer(null);
       await loadCustomers();
     } else {
       const json = await res.json();
@@ -140,7 +274,8 @@ export default function CustomersClient({ user }) {
 
   return (
     <AppShell user={user}>
-      <div className="space-y-6">
+      <div className="space-y-6 w-full max-w-full overflow-x-hidden">
+        {/* Top Title + Search Section — scrolls away naturally as you scroll down */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-slate-900">
@@ -154,7 +289,7 @@ export default function CustomersClient({ user }) {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-xl gb-accent-btn px-4 py-2 text-xs sm:text-sm font-bold shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl gb-accent-btn px-4 py-2 text-xs sm:text-sm font-bold shadow-sm self-start sm:self-auto"
             >
               <Plus className="h-4 w-4" />
               Add Customer
@@ -162,29 +297,49 @@ export default function CustomersClient({ user }) {
           )}
         </div>
 
-        {/* Live Birthday Notifications Banner */}
+        {/* Live Birthday Notifications Banner — Click any birthday customer to open full details page */}
         {((birthdayAlerts.today?.length || 0) > 0 ||
           (birthdayAlerts.upcoming?.length || 0) > 0) && (
           <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 via-rose-50/70 to-indigo-50 p-4 shadow-sm space-y-2.5">
-            <div className="flex items-center gap-2 text-amber-950 font-extrabold text-sm">
-              <Cake className="h-4 w-4 text-rose-600" />
-              <span>Birthday Notifications</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-amber-950 font-extrabold text-sm">
+              <div className="flex items-center gap-2">
+                <Cake className="h-4 w-4 text-rose-600" />
+                <span>Birthday Notifications (Click customer to open full details)</span>
+              </div>
+              {colFilters.dobMode !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setColFilters((prev) => ({ ...prev, dobMode: 'all' }))
+                  }
+                  className="text-xs font-semibold text-indigo-700 hover:underline"
+                >
+                  Show all customers
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2.5">
               {(birthdayAlerts.today || []).map((b) => (
                 <div
                   key={`t-${b._id}`}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white border border-rose-300 px-3.5 py-2 shadow-sm text-xs"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white border border-rose-300 px-3.5 py-2 shadow-sm text-xs hover:border-rose-500 transition"
                 >
-                  <span className="rounded-full bg-rose-600 text-white px-2 py-0.5 text-[10px] font-extrabold uppercase">
-                    Today!
-                  </span>
-                  <span className="font-bold text-slate-900">{b.name}</span>
-                  <span className="text-slate-500">· {b.phone}</span>
-                  <span className="text-amber-700 font-semibold">
-                    ({b.formattedDob})
-                  </span>
+                  <Link
+                    href={`/customers/${b._id}`}
+                    className="inline-flex items-center gap-2"
+                  >
+                    <span className="rounded-full bg-rose-600 text-white px-2 py-0.5 text-[10px] font-extrabold uppercase">
+                      Today!
+                    </span>
+                    <span className="font-bold text-slate-900 hover:text-indigo-700 underline-offset-2 hover:underline">
+                      {b.name}
+                    </span>
+                    <span className="text-slate-500">· {b.phone}</span>
+                    <span className="text-amber-700 font-semibold">
+                      ({b.formattedDob})
+                    </span>
+                  </Link>
                   {canCreateOrEdit && (
                     <Link
                       href={`/billing?customerId=${b._id}`}
@@ -197,22 +352,25 @@ export default function CustomersClient({ user }) {
               ))}
 
               {(birthdayAlerts.upcoming || []).map((b) => (
-                <div
+                <Link
                   key={`u-${b._id}`}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white border border-amber-200 px-3 py-1.5 text-xs"
+                  href={`/customers/${b._id}`}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white border border-amber-200 hover:border-indigo-300 px-3 py-1.5 text-xs transition"
                 >
                   <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
                     In {b.daysUntil}d
                   </span>
-                  <span className="font-semibold text-slate-800">{b.name}</span>
+                  <span className="font-semibold text-slate-800 hover:text-indigo-700">
+                    {b.name}
+                  </span>
                   <span className="text-slate-500">({b.formattedDob})</span>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
         )}
 
-        {/* Search */}
+        {/* Quick Global Search */}
         <div className="relative max-w-md">
           <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -224,46 +382,229 @@ export default function CustomersClient({ user }) {
           />
         </div>
 
-        {/* Customers Table */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+        {/* Customers Table Card — Horizontal scroll strictly inside this wrapper */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+          {/* Table Toolbar with Top-Right Filter Button */}
+          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                Customer Details List
+              </h3>
+              <p className="text-xs text-slate-500">
+                Showing {filteredCustomers.length} of {customers.length} customers
+                {activeFilterCount > 0 ? ` · ${activeFilterCount} column filter(s) active` : ''}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setColFilters(EMPTY_FILTERS)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowFilters((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                  showFilters || activeFilterCount > 0
+                    ? 'gb-accent-btn border-transparent shadow-sm'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>{showFilters ? 'Hide Filters' : 'Filter'}</span>
+                {activeFilterCount > 0 && (
+                  <span className="rounded-full bg-white/25 px-1.5 py-0.2 text-[10px] font-extrabold">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Table-Only Horizontal Scroll Container */}
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[1060px] text-sm">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-3 text-left">Customer</th>
-                  <th className="px-4 py-3 text-left">DOB &amp; Address</th>
+                  <th className="px-4 py-3 text-left">Phone</th>
+                  <th className="px-4 py-3 text-left">DOB / B&apos;day</th>
+                  <th className="px-4 py-3 text-left">Church &amp; Address</th>
                   <th className="px-4 py-3 text-left">Things Purchased</th>
                   <th className="px-4 py-3 text-right">Orders</th>
                   <th className="px-4 py-3 text-right">Total Bought (₹)</th>
                   <th className="px-4 py-3 text-center">Actions</th>
                 </tr>
+
+                {/* Per-Column Filter Row — shown ONLY when top-right Filter button is clicked */}
+                {showFilters && (
+                  <tr className="bg-indigo-50/40 normal-case border-t border-slate-200">
+                    <th className="px-3 py-2 align-top">
+                      <input
+                        type="text"
+                        value={colFilters.name}
+                        onChange={(e) =>
+                          setColFilters((p) => ({ ...p, name: e.target.value }))
+                        }
+                        placeholder="Filter name/ref..."
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="px-3 py-2 align-top">
+                      <input
+                        type="text"
+                        value={colFilters.phone}
+                        onChange={(e) =>
+                          setColFilters((p) => ({ ...p, phone: e.target.value }))
+                        }
+                        placeholder="Filter phone..."
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="px-3 py-2 align-top">
+                      <select
+                        value={colFilters.dobMode}
+                        onChange={(e) =>
+                          setColFilters((p) => ({ ...p, dobMode: e.target.value }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
+                      >
+                        <option value="all">All Dates</option>
+                        <option value="today">Birthday Today</option>
+                        <option value="upcoming">Upcoming (14d)</option>
+                        {MONTHS.map(([mVal, mName]) => (
+                          <option key={mVal} value={`month-${mVal}`}>
+                            Month: {mName}
+                          </option>
+                        ))}
+                      </select>
+                    </th>
+                    <th className="px-3 py-2 align-top">
+                      <input
+                        type="text"
+                        value={colFilters.addressOrChurch}
+                        onChange={(e) =>
+                          setColFilters((p) => ({
+                            ...p,
+                            addressOrChurch: e.target.value,
+                          }))
+                        }
+                        placeholder="Filter city/church..."
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="px-3 py-2 align-top">
+                      <input
+                        type="text"
+                        value={colFilters.purchasedItem}
+                        onChange={(e) =>
+                          setColFilters((p) => ({
+                            ...p,
+                            purchasedItem: e.target.value,
+                          }))
+                        }
+                        placeholder="Filter item bought..."
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="px-3 py-2 align-top">
+                      <input
+                        type="number"
+                        min="0"
+                        value={colFilters.minOrders}
+                        onChange={(e) =>
+                          setColFilters((p) => ({
+                            ...p,
+                            minOrders: e.target.value,
+                          }))
+                        }
+                        placeholder="Min ≥"
+                        className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-right text-slate-800 outline-none focus:border-indigo-500"
+                      />
+                    </th>
+                    <th className="px-3 py-2 align-top space-y-1">
+                      <div className="flex gap-1 justify-end">
+                        <input
+                          type="number"
+                          min="0"
+                          value={colFilters.minPrice}
+                          onChange={(e) =>
+                            setColFilters((p) => ({
+                              ...p,
+                              minPrice: e.target.value,
+                            }))
+                          }
+                          placeholder="Min ₹"
+                          className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-right text-slate-800 outline-none focus:border-indigo-500"
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          value={colFilters.maxPrice}
+                          onChange={(e) =>
+                            setColFilters((p) => ({
+                              ...p,
+                              maxPrice: e.target.value,
+                            }))
+                          }
+                          placeholder="Max ₹"
+                          className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-right text-slate-800 outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                    </th>
+                    <th className="px-3 py-2 align-top">
+                      <select
+                        value={colFilters.sortBy}
+                        onChange={(e) =>
+                          setColFilters((p) => ({ ...p, sortBy: e.target.value }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
+                      >
+                        <option value="recent">Sort: Recent</option>
+                        <option value="name-asc">Name: A → Z</option>
+                        <option value="name-desc">Name: Z → A</option>
+                        <option value="price-desc">Price: High → Low</option>
+                        <option value="price-asc">Price: Low → High</option>
+                        <option value="orders-desc">Most Orders</option>
+                      </select>
+                    </th>
+                  </tr>
+                )}
               </thead>
+
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                    <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
                       Loading customers...
                     </td>
                   </tr>
                 ) : (
-                  customers.map((c) => {
+                  filteredCustomers.map((c) => {
                     const isBdayToday = c.birthdayStatus?.isBirthdayToday;
                     return (
                       <tr key={c._id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <p className="font-bold text-slate-900">{c.name}</p>
+                            <Link
+                              href={`/customers/${c._id}`}
+                              className="font-bold text-slate-900 hover:text-indigo-700 hover:underline"
+                            >
+                              {c.name}
+                            </Link>
                             {isBdayToday && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-700 px-2 py-0.5 text-[10px] font-extrabold">
                                 <Cake className="h-3 w-3" />
-                                B’day Today
+                                B’day
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-600 flex items-center gap-1 mt-0.5">
-                            <Phone className="h-3 w-3 text-slate-400" />
-                            {c.phone}
-                          </p>
                           {c.referenceId && (
                             <span className="inline-block mt-1 font-mono text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
                               {c.referenceId}
@@ -271,19 +612,34 @@ export default function CustomersClient({ user }) {
                           )}
                         </td>
 
-                        <td className="px-4 py-3 text-xs text-slate-600 max-w-xs">
+                        <td className="px-4 py-3 text-xs font-semibold text-slate-700 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="h-3 w-3 text-slate-400" />
+                            {c.phone}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
                           <p className="font-semibold text-slate-800 flex items-center gap-1">
                             <Calendar className="h-3 w-3 text-indigo-500" />
                             {c.formattedDob}
                             {c.birthdayStatus?.age !== null &&
                               ` (${c.birthdayStatus.age} yrs)`}
                           </p>
-                          <p className="text-slate-500 truncate mt-0.5">
+                        </td>
+
+                        <td className="px-4 py-3 text-xs text-slate-600 max-w-[220px]">
+                          {c.churchOrOrg && (
+                            <p className="font-semibold text-slate-800 truncate">
+                              {c.churchOrOrg}
+                            </p>
+                          )}
+                          <p className="text-slate-500 truncate">
                             {c.address || 'No address'}
                           </p>
                         </td>
 
-                        <td className="px-4 py-3 text-xs max-w-xs">
+                        <td className="px-4 py-3 text-xs max-w-[240px]">
                           {c.purchasedItems && c.purchasedItems.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {c.purchasedItems.slice(0, 2).map((it, idx) => (
@@ -305,27 +661,26 @@ export default function CustomersClient({ user }) {
                           )}
                         </td>
 
-                        <td className="px-4 py-3 text-right font-semibold text-slate-700">
+                        <td className="px-4 py-3 text-right font-semibold text-slate-700 whitespace-nowrap">
                           {c.orderCount ?? c.totalOrders ?? 0}
                         </td>
 
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
                           <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-0.5 text-xs font-extrabold">
                             {formatINR(c.computedTotalSpent ?? c.totalSpent ?? 0)}
                           </span>
                         </td>
 
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedCustomer(c)}
+                            <Link
+                              href={`/customers/${c._id}`}
                               className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2.5 py-1.5 text-xs font-semibold"
-                              title="View Personal Details & Purchases"
+                              title="Open Customer Details Page"
                             >
                               <Eye className="h-3.5 w-3.5" />
                               Details
-                            </button>
+                            </Link>
                             {canCreateOrEdit && (
                               <>
                                 <Link
@@ -361,10 +716,10 @@ export default function CustomersClient({ user }) {
                     );
                   })
                 )}
-                {!loading && customers.length === 0 && (
+                {!loading && filteredCustomers.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                      No customers found.
+                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                      No matching customers found.
                     </td>
                   </tr>
                 )}
@@ -373,174 +728,6 @@ export default function CustomersClient({ user }) {
           </div>
         </div>
       </div>
-
-      {/* Customer Personal Details & Purchase History Modal */}
-      {selectedCustomer && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-3xl w-full overflow-hidden my-auto">
-            <div className="gb-secondary-surface px-6 py-5 flex items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xl font-extrabold">{selectedCustomer.name}</h3>
-                  {selectedCustomer.birthdayStatus?.isBirthdayToday && (
-                    <span className="rounded-full bg-rose-600 text-white px-2.5 py-0.5 text-[11px] font-bold">
-                      Happy Birthday Today!
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs opacity-80 mt-1">
-                  Ref: {selectedCustomer.referenceId || '—'} · Total Spent:{' '}
-                  <strong>
-                    {formatINR(
-                      selectedCustomer.computedTotalSpent ??
-                        selectedCustomer.totalSpent ??
-                        0
-                    )}
-                  </strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCustomer(null)}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
-              {/* Personal Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 rounded-2xl border border-slate-200 p-4">
-                <div className="flex items-center gap-2">
-                  <Phone className="h-3.5 w-3.5 text-indigo-600" />
-                  <span className="text-slate-500">Phone:</span>
-                  <span className="font-bold text-slate-900">
-                    {selectedCustomer.phone}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Cake className="h-3.5 w-3.5 text-rose-600" />
-                  <span className="text-slate-500">DOB:</span>
-                  <span className="font-bold text-slate-900">
-                    {selectedCustomer.formattedDob}
-                    {selectedCustomer.birthdayStatus?.age !== null &&
-                      ` (${selectedCustomer.birthdayStatus.age} yrs)`}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Mail className="h-3.5 w-3.5 text-indigo-600" />
-                  <span className="text-slate-500">Email:</span>
-                  <span className="font-semibold text-slate-800">
-                    {selectedCustomer.email || '—'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-3.5 w-3.5 text-teal-600" />
-                  <span className="text-slate-500">Church / Group:</span>
-                  <span className="font-semibold text-slate-800">
-                    {selectedCustomer.churchOrOrg || '—'}
-                  </span>
-                </div>
-                <div className="sm:col-span-2 flex items-start gap-2">
-                  <MapPin className="h-3.5 w-3.5 text-indigo-600 mt-0.5 shrink-0" />
-                  <span className="text-slate-500">Address:</span>
-                  <span className="font-medium text-slate-800">
-                    {selectedCustomer.address || '—'}
-                  </span>
-                </div>
-                {selectedCustomer.notes && (
-                  <div className="sm:col-span-2 text-slate-600 italic">
-                    Notes: {selectedCustomer.notes}
-                  </div>
-                )}
-              </div>
-
-              {/* Things Purchased Summary */}
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
-                  <ShoppingBag className="h-4 w-4 text-teal-600" />
-                  Items Purchased &amp; Total Amount
-                </h4>
-                <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                  <table className="w-full text-xs sm:text-sm">
-                    <thead className="bg-slate-50 text-[11px] uppercase text-slate-500">
-                      <tr>
-                        <th className="px-4 py-2.5 text-left">Item Name</th>
-                        <th className="px-4 py-2.5 text-left">SKU</th>
-                        <th className="px-4 py-2.5 text-right">Qty</th>
-                        <th className="px-4 py-2.5 text-right">Amount Spent</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(selectedCustomer.purchasedItems || []).map((item, i) => (
-                        <tr key={`${item.name}-${i}`}>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            {item.name}
-                          </td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-slate-500">
-                            {item.sku || '—'}
-                          </td>
-                          <td className="px-4 py-2.5 text-right">{item.qty}</td>
-                          <td className="px-4 py-2.5 text-right font-bold text-indigo-700">
-                            {formatINR(item.totalAmount)}
-                          </td>
-                        </tr>
-                      ))}
-                      {(selectedCustomer.purchasedItems || []).length === 0 && (
-                        <tr>
-                          <td
-                            colSpan={4}
-                            className="px-4 py-5 text-center text-xs text-slate-400"
-                          >
-                            No items purchased yet.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Individual Invoices */}
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 mb-2">
-                  Invoice History ({selectedCustomer.invoices?.length || 0})
-                </h4>
-                <div className="space-y-2">
-                  {(selectedCustomer.invoices || []).map((inv) => (
-                    <div
-                      key={inv._id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
-                    >
-                      <div>
-                        <span className="font-mono font-bold text-indigo-700">
-                          {inv.invoiceNo}
-                        </span>
-                        <span className="text-slate-500 ml-2">
-                          {formatDateIN(inv.createdAt)} · {inv.paymentMode}
-                        </span>
-                        <p className="text-slate-700 mt-0.5">{inv.courseOrItems}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-slate-900">
-                          {formatINR(inv.paidAmount)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveInvoice(inv)}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-indigo-700 hover:bg-indigo-50"
-                        >
-                          Print
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Add / Edit Customer Modal */}
       {modalOpen && canCreateOrEdit && (
@@ -701,11 +888,6 @@ export default function CustomersClient({ user }) {
           </div>
         </div>
       )}
-
-      <InvoicePrintModal
-        invoice={activeInvoice}
-        onClose={() => setActiveInvoice(null)}
-      />
     </AppShell>
   );
 }

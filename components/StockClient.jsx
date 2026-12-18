@@ -35,14 +35,20 @@ const EMPTY_PRODUCT = {
   cloudinaryPublicId: '',
 };
 
-export default function StockClient({ user, initialCategoryId = 'all' }) {
+export default function StockClient({
+  user,
+  initialCategoryId = 'all',
+  initialFilter = 'all',
+  initialSearch = '',
+}) {
   const { showToast } = useToast();
   const isAdmin = user?.role === 'admin';
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryId);
-  const [search, setSearch] = useState('');
+  const [lowStockOnly, setLowStockOnly] = useState(initialFilter === 'low');
+  const [search, setSearch] = useState(initialSearch);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
   const [loading, setLoading] = useState(true);
 
@@ -87,6 +93,16 @@ export default function StockClient({ user, initialCategoryId = 'all' }) {
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
+
+  const visibleProducts = useMemo(
+    () =>
+      lowStockOnly
+        ? products.filter(
+            (p) => (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 5)
+          )
+        : products,
+    [products, lowStockOnly]
+  );
 
   const stats = useMemo(() => {
     let totalCounts = 0;
@@ -379,6 +395,18 @@ export default function StockClient({ user, initialCategoryId = 'all' }) {
                 {cat.name}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setLowStockOnly((prev) => !prev)}
+              className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                lowStockOnly
+                  ? 'bg-rose-600 text-white shadow-sm'
+                  : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+              }`}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              Low Stock ({stats.lowStockCount})
+            </button>
           </div>
 
           <div className="relative w-full sm:w-72">
@@ -403,13 +431,13 @@ export default function StockClient({ user, initialCategoryId = 'all' }) {
               />
             ))}
           </div>
-        ) : products.length === 0 ? (
+        ) : visibleProducts.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
             No products found for this filter.
           </div>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-            {products.map((p) => {
+            {visibleProducts.map((p) => {
               const isLow = p.stockQty <= p.lowStockThreshold;
               const margin = Math.max(0, (p.sellingPrice || 0) - (p.purchasePrice || 0));
               const fillPct = Math.min(
@@ -590,7 +618,7 @@ export default function StockClient({ user, initialCategoryId = 'all' }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {products.map((p) => {
+                  {visibleProducts.map((p) => {
                     const isLow = p.stockQty <= p.lowStockThreshold;
                     return (
                       <tr key={p._id} className="hover:bg-slate-50/70">

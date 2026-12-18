@@ -149,10 +149,10 @@ export default function AppShell({ user, children, onCategoryCreated }) {
     (birthdayAlerts.today?.length || 0) + (birthdayAlerts.upcoming?.length || 0);
 
   return (
-    <div className="min-h-screen flex gb-shell-canvas">
-      {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col gb-sidebar shrink-0">
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-current/10">
+    <div className="min-h-screen flex gb-shell-canvas overflow-x-hidden">
+      {/* Desktop Sidebar — sticky full viewport height with scrollable nav */}
+      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden gb-sidebar shrink-0">
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-current/10 shrink-0">
           <BrandLogo size="md" />
           <div className="min-w-0">
             <h1 className="text-base font-extrabold tracking-tight truncate">
@@ -164,26 +164,54 @@ export default function AppShell({ user, children, onCategoryCreated }) {
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active =
+              item.href === '/'
+                ? pathname === '/'
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const isCustomers = item.href === '/customers';
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                  active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
+              <div key={item.href} className="space-y-1">
+                <Link
+                  href={item.href}
+                  className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                    active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+
+                {isCustomers && (
+                  <div className="pl-6 space-y-0.5">
+                    <Link
+                      href="/customers?view=birthdays"
+                      className={`flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                        pathname.startsWith('/customers/')
+                          ? 'gb-sidebar-link-active'
+                          : 'gb-sidebar-link opacity-90'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Cake className="h-3.5 w-3.5 shrink-0" />
+                        <span>Details &amp; Birthdays</span>
+                      </span>
+                      {totalBdayCount > 0 && (
+                        <span className="rounded-full bg-rose-500 text-white px-1.5 py-0.2 text-[10px] font-bold">
+                          {totalBdayCount}
+                        </span>
+                      )}
+                    </Link>
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>
 
-        <div className="p-3 border-t border-current/10 space-y-2.5">
+        <div className="p-3 border-t border-current/10 space-y-2.5 shrink-0">
           <button
             type="button"
             onClick={handleSignOut}
@@ -206,8 +234,8 @@ export default function AppShell({ user, children, onCategoryCreated }) {
             className="fixed inset-0 bg-slate-900/50"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative w-64 gb-sidebar flex flex-col z-50">
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-current/10">
+          <aside className="relative w-64 h-full max-h-screen gb-sidebar flex flex-col z-50 overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-current/10 shrink-0">
               <div className="flex items-center gap-2.5">
                 <BrandLogo size="sm" />
                 <span className="font-extrabold text-sm">GLORY BIBLE</span>
@@ -220,22 +248,46 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1">
+            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active =
+                  item.href === '/'
+                    ? pathname === '/'
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const isCustomers = item.href === '/customers';
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                      active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
-                  </Link>
+                  <div key={item.href} className="space-y-1">
+                    <Link
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                        active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span>{item.label}</span>
+                    </Link>
+                    {isCustomers && (
+                      <div className="pl-6">
+                        <Link
+                          href="/customers?view=birthdays"
+                          onClick={() => setMobileOpen(false)}
+                          className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium gb-sidebar-link opacity-90"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <Cake className="h-3.5 w-3.5" />
+                            <span>Details &amp; Birthdays</span>
+                          </span>
+                          {totalBdayCount > 0 && (
+                            <span className="rounded-full bg-rose-500 text-white px-1.5 text-[10px] font-bold">
+                              {totalBdayCount}
+                            </span>
+                          )}
+                        </Link>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </nav>
@@ -257,9 +309,9 @@ export default function AppShell({ user, children, onCategoryCreated }) {
       )}
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Navigation Bar */}
-        <header className="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+        {/* Top Navigation Bar — scrolls naturally with page so top search & header move out of the way on scroll */}
+        <header className="no-print relative z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -381,7 +433,7 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                       </span>
                     </div>
                     <Link
-                      href="/customers"
+                      href="/customers?view=birthdays"
                       onClick={() => setBdayOpen(false)}
                       className="text-[11px] underline font-semibold"
                     >
@@ -393,47 +445,62 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                     {(birthdayAlerts.today || []).map((b) => (
                       <div
                         key={`today-${b._id}`}
-                        className="px-4 py-3 bg-amber-50/70 flex items-center justify-between gap-2"
+                        className="px-4 py-3 bg-amber-50/70 flex items-center justify-between gap-2 hover:bg-amber-100/70 transition"
                       >
-                        <div>
+                        <Link
+                          href={`/customers/${b._id}`}
+                          onClick={() => setBdayOpen(false)}
+                          className="min-w-0 flex-1"
+                        >
                           <span className="inline-block rounded-full bg-rose-600 text-white px-2 py-0.5 text-[10px] font-bold uppercase mb-1">
                             Birthday Today!
                           </span>
-                          <p className="text-sm font-bold text-slate-900">
+                          <p className="text-sm font-bold text-slate-900 hover:text-indigo-700 truncate">
                             {b.name}
                           </p>
                           <p className="text-xs text-slate-600 flex items-center gap-1 mt-0.5">
                             <Phone className="h-3 w-3" />
                             {b.phone} · {b.formattedDob}
                           </p>
-                        </div>
-                        <Link
-                          href={`/billing?customerId=${b._id}`}
-                          onClick={() => setBdayOpen(false)}
-                          className="shrink-0 rounded-xl bg-indigo-600 text-white px-2.5 py-1.5 text-[11px] font-semibold hover:bg-indigo-700"
-                        >
-                          Gift Bill
                         </Link>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Link
+                            href={`/customers/${b._id}`}
+                            onClick={() => setBdayOpen(false)}
+                            className="rounded-xl border border-slate-200 bg-white text-slate-700 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-slate-50"
+                          >
+                            Details
+                          </Link>
+                          <Link
+                            href={`/billing?customerId=${b._id}`}
+                            onClick={() => setBdayOpen(false)}
+                            className="rounded-xl bg-indigo-600 text-white px-2.5 py-1.5 text-[11px] font-semibold hover:bg-indigo-700"
+                          >
+                            Gift Bill
+                          </Link>
+                        </div>
                       </div>
                     ))}
 
                     {(birthdayAlerts.upcoming || []).map((b) => (
-                      <div
+                      <Link
                         key={`up-${b._id}`}
-                        className="px-4 py-3 flex items-center justify-between gap-2"
+                        href={`/customers/${b._id}`}
+                        onClick={() => setBdayOpen(false)}
+                        className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 transition"
                       >
                         <div>
-                          <p className="text-xs font-bold text-slate-900">
+                          <p className="text-xs font-bold text-slate-900 hover:text-indigo-700">
                             {b.name}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {b.phone} · {b.formattedDob}
                           </p>
                         </div>
-                        <span className="rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-0.5 text-[10px] font-bold">
+                        <span className="rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-0.5 text-[10px] font-bold shrink-0">
                           In {b.daysUntil} day{b.daysUntil === 1 ? '' : 's'}
                         </span>
-                      </div>
+                      </Link>
                     ))}
 
                     {totalBdayCount === 0 && (
@@ -451,7 +518,7 @@ export default function AppShell({ user, children, onCategoryCreated }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto gb-page-header">
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto overflow-x-hidden gb-page-header">
           {children}
         </main>
       </div>

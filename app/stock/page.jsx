@@ -10,6 +10,15 @@ export default async function StockPage({ searchParams }) {
 
   const params = await searchParams;
   const categoryId = params?.categoryId ? String(params.categoryId) : 'all';
+  const initialFilter = params?.filter === 'low' ? 'low' : 'all';
+  const initialSearch = params?.search ? String(params.search) : '';
 
-  return <StockClient user={session} initialCategoryId={categoryId} />;
+  return (
+    <StockClient
+      user={session}
+      initialCategoryId={categoryId}
+      initialFilter={initialFilter}
+      initialSearch={initialSearch}
+    />
+  );
 }

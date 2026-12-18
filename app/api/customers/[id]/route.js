@@ -1,8 +1,44 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Customer from '@/models/Customer';
+import Invoice from '@/models/Invoice';
 import { requireAuth } from '@/lib/auth';
 import { normalizeDobToIso } from '@/lib/birthday';
+import { buildEnrichedCustomer, normalizePhone } from '@/lib/customerEnrich';
+
+export async function GET(request, context) {
+  const { errorResponse } = await requireAuth(request);
+  if (errorResponse) return errorResponse;
+
+  try {
+    const { id } = await context.params;
+    await connectDB();
+
+    const customer = await Customer.findById(id).lean();
+    if (!customer) {
+      return NextResponse.json({ error: 'Customer not found.' }, { status: 404 });
+    }
+
+    const pKey = normalizePhone(customer.phone);
+    const orClauses = [{ customerId: customer._id }];
+    if (pKey) {
+      orClauses.push({ phone: { $regex: `${pKey}$` } });
+    }
+
+    const invoices = await Invoice.find({ $or: orClauses })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return NextResponse.json({
+      customer: buildEnrichedCustomer(customer, invoices),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err.message || 'Failed to load customer details.' },
+      { status: 500 }
+    );
+  }
+}
 
 export async function PUT(request, context) {
   const { errorResponse } = await requireAuth(request, {

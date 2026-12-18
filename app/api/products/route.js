@@ -14,6 +14,8 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const categoryId = searchParams.get('categoryId');
     const search = String(searchParams.get('search') || '').trim();
+    const pageParam = searchParams.get('page');
+    const limitParam = searchParams.get('limit');
 
     const query = {};
     if (categoryId && categoryId !== 'all') {
@@ -26,12 +28,36 @@ export async function GET(request) {
       ];
     }
 
+    if (limitParam) {
+      const limit = Math.min(100, Math.max(1, parseInt(limitParam, 10) || 20));
+      const page = Math.max(1, parseInt(pageParam || '1', 10) || 1);
+      const skip = (page - 1) * limit;
+
+      const [products, total] = await Promise.all([
+        Product.find(query)
+          .populate('categoryId', 'name slug type')
+          .sort({ stockQty: -1, name: 1, createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Product.countDocuments(query),
+      ]);
+
+      return NextResponse.json({
+        products,
+        total,
+        page,
+        limit,
+        hasMore: skip + products.length < total,
+      });
+    }
+
     const products = await Product.find(query)
       .populate('categoryId', 'name slug type')
       .sort({ createdAt: -1 })
       .lean();
 
-    return NextResponse.json({ products });
+    return NextResponse.json({ products, total: products.length, hasMore: false });
   } catch (err) {
     return NextResponse.json(
       { error: err.message || 'Failed to load products.' },

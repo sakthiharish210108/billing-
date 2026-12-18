@@ -54,7 +54,7 @@ export async function GET(request) {
 }
 
 export async function PUT(request) {
-  const { session, errorResponse } = await requireAuth(request, { adminOnly: true });
+  const { session, errorResponse } = await requireAuth(request);
   if (errorResponse) return errorResponse;
 
   try {
@@ -66,25 +66,41 @@ export async function PUT(request) {
       return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     }
 
-    if (body.name && String(body.name).trim()) {
-      user.name = String(body.name).trim();
+    const isAdmin = session.role === 'admin';
+    const isAvatarOnly =
+      Object.keys(body).every((k) =>
+        ['avatarUrl', 'cloudinaryPublicId'].includes(k)
+      );
+
+    if (!isAdmin && !isAvatarOnly) {
+      return NextResponse.json(
+        { error: 'Only administrators can modify full organization profile details.' },
+        { status: 403 }
+      );
     }
-    if (body.phone !== undefined) user.phone = String(body.phone).trim();
-    if (body.dob !== undefined)
-      user.dob = normalizeDobToIso(String(body.dob).trim());
-    if (body.designation !== undefined)
-      user.designation = String(body.designation).trim();
-    if (body.address !== undefined) user.address = String(body.address).trim();
-    if (body.shopName !== undefined && String(body.shopName).trim())
-      user.shopName = String(body.shopName).trim();
-    if (body.gstin !== undefined)
-      user.gstin = String(body.gstin).trim().toUpperCase();
-    if (body.upiId !== undefined) user.upiId = String(body.upiId).trim();
-    if (body.referenceId !== undefined)
-      user.referenceId = String(body.referenceId).trim();
-    if (body.emergencyContact !== undefined)
-      user.emergencyContact = String(body.emergencyContact).trim();
-    if (body.notes !== undefined) user.notes = String(body.notes).trim();
+
+    if (isAdmin) {
+      if (body.name && String(body.name).trim()) {
+        user.name = String(body.name).trim();
+      }
+      if (body.phone !== undefined) user.phone = String(body.phone).trim();
+      if (body.dob !== undefined)
+        user.dob = normalizeDobToIso(String(body.dob).trim());
+      if (body.designation !== undefined)
+        user.designation = String(body.designation).trim();
+      if (body.address !== undefined) user.address = String(body.address).trim();
+      if (body.shopName !== undefined && String(body.shopName).trim())
+        user.shopName = String(body.shopName).trim();
+      if (body.gstin !== undefined)
+        user.gstin = String(body.gstin).trim().toUpperCase();
+      if (body.upiId !== undefined) user.upiId = String(body.upiId).trim();
+      if (body.referenceId !== undefined)
+        user.referenceId = String(body.referenceId).trim();
+      if (body.emergencyContact !== undefined)
+        user.emergencyContact = String(body.emergencyContact).trim();
+      if (body.notes !== undefined) user.notes = String(body.notes).trim();
+    }
+
     if (body.avatarUrl !== undefined)
       user.avatarUrl = String(body.avatarUrl).trim();
     if (body.cloudinaryPublicId !== undefined)

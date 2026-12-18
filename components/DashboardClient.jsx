@@ -124,28 +124,28 @@ export default function DashboardClient({ user }) {
                       ? `Today's Customer Birthday Alert (${birthdayAlerts.today.length})`
                       : `Upcoming Customer Birthdays (${birthdayAlerts.upcoming.length})`}
                   </p>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    {birthdayAlerts.today?.length > 0
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {(birthdayAlerts.today?.length > 0
                       ? birthdayAlerts.today
-                          .map((c) => `${c.name} (${c.phone})`)
-                          .join(' · ')
-                      : birthdayAlerts.upcoming
-                          .slice(0, 3)
-                          .map(
-                            (c) =>
-                              `${c.name} (${c.phone}) in ${c.daysUntil} day${
-                                c.daysUntil === 1 ? '' : 's'
-                              }`
-                          )
-                          .join(' · ')}
-                  </p>
+                      : birthdayAlerts.upcoming.slice(0, 3)
+                    ).map((c) => (
+                      <Link
+                        key={c._id}
+                        href={`/customers/${c._id}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white/90 border border-rose-200 hover:border-indigo-400 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:text-indigo-700 transition"
+                      >
+                        <span>{c.name}</span>
+                        <span className="text-slate-400">({c.phone})</span>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
               </div>
               <Link
-                href="/customers"
+                href="/customers?view=birthdays"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 text-xs font-semibold shrink-0"
               >
-                View Customers
+                Birthday Details
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -212,7 +212,8 @@ export default function DashboardClient({ user }) {
               value={String(kpis.lowStockCount ?? 0)}
               icon={AlertTriangle}
               accent="rose"
-              subtitle="Needs restock"
+              subtitle="Click to open shop stock"
+              href="/stock?filter=low"
             />
             <KpiCard
               title="Monthly Net Profit"
@@ -382,22 +383,23 @@ export default function DashboardClient({ user }) {
                 </div>
               ) : (
                 data.lowStockItems.map((item) => (
-                  <div
+                  <Link
                     key={item._id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5"
+                    href={`/stock?filter=low&search=${encodeURIComponent(item.sku)}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 hover:border-rose-300 px-3.5 py-2.5 transition"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900 truncate">
                         {item.name}
                       </p>
                       <p className="text-xs text-slate-500">
-                        SKU: {item.sku} · Min: {item.lowStockThreshold}
+                        SKU: {item.sku} · Min: {item.lowStockThreshold} · Tap to restock
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-rose-600 text-white px-2.5 py-0.5 text-xs font-bold">
                       {item.stockQty} left
                     </span>
-                  </div>
+                  </Link>
                 ))
               )}
             </div>
@@ -508,7 +510,7 @@ export default function DashboardClient({ user }) {
   );
 }
 
-function KpiCard({ title, value, subtitle, icon: Icon, accent }) {
+function KpiCard({ title, value, subtitle, icon: Icon, accent, href = '' }) {
   const accentMap = {
     indigo: 'bg-indigo-50 text-indigo-600',
     teal: 'bg-teal-50 text-teal-600',
@@ -517,8 +519,12 @@ function KpiCard({ title, value, subtitle, icon: Icon, accent }) {
     emerald: 'bg-emerald-50 text-emerald-600',
   };
 
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+  const cardBody = (
+    <div
+      className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between h-full ${
+        href ? 'hover:border-indigo-300 hover:shadow-md transition cursor-pointer' : ''
+      }`}
+    >
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-semibold text-slate-500">{title}</p>
         <div className={`rounded-xl p-2 ${accentMap[accent] || accentMap.indigo}`}>
@@ -533,4 +539,13 @@ function KpiCard({ title, value, subtitle, icon: Icon, accent }) {
       </div>
     </div>
   );
+
+  if (href) {
+    return (
+      <Link href={href} className="block h-full">
+        {cardBody}
+      </Link>
+    );
+  }
+  return cardBody;
 }
