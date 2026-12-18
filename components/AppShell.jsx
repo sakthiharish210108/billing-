@@ -19,6 +19,7 @@ import {
   Cake,
   Phone,
   Bell,
+  LogOut,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastContext';
 import ProfileMenu from '@/components/ProfileMenu';
@@ -182,9 +183,19 @@ export default function AppShell({ user, children, onCategoryCreated }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-current/10 text-xs opacity-80">
-          <p className="font-semibold">Inclusive 18% GST Engine</p>
-          <p className="mt-0.5">CGST 9% + SGST 9% Auto-Split</p>
+        <div className="p-3 border-t border-current/10 space-y-2.5">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="group w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold gb-sidebar-link border border-current/15 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition"
+          >
+            <LogOut className="h-4 w-4 shrink-0 text-rose-500 group-hover:text-white transition" />
+            <span>Sign Out</span>
+          </button>
+          <div className="px-2 pt-1 text-[11px] opacity-70">
+            <p className="font-semibold">Inclusive 18% GST Engine</p>
+            <p className="mt-0.5">CGST 9% + SGST 9% Auto-Split</p>
+          </div>
         </div>
       </aside>
 
@@ -228,6 +239,19 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                 );
               })}
             </nav>
+            <div className="p-3 border-t border-current/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  handleSignOut();
+                }}
+                className="group w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold gb-sidebar-link border border-current/15 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition"
+              >
+                <LogOut className="h-4 w-4 shrink-0 text-rose-500 group-hover:text-white transition" />
+                <span>Sign Out</span>
+              </button>
+            </div>
           </aside>
         </div>
       )}
