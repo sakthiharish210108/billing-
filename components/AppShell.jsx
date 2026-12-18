@@ -42,7 +42,7 @@ export default function AppShell({ user, children, onCategoryCreated }) {
   const router = useRouter();
   const { showToast } = useToast();
 
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [categories, setCategories] = useState([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -153,104 +153,36 @@ export default function AppShell({ user, children, onCategoryCreated }) {
 
   return (
     <div className="min-h-screen flex gb-shell-canvas overflow-x-hidden">
-      {/* Desktop Sidebar — sticky full viewport height with scrollable nav */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden gb-sidebar shrink-0">
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-current/10 shrink-0">
-          <BrandLogo size="md" />
-          <div className="min-w-0">
-            <h1 className="text-base font-extrabold tracking-tight truncate">
-              GLORY BIBLE
-            </h1>
-            <p className="text-[11px] opacity-75 leading-tight">
-              Shop &amp; Customer GST
-            </p>
-          </div>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === '/'
-                ? pathname === '/'
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const isCustomers = item.href === '/customers';
-            return (
-              <div key={item.href} className="space-y-1">
-                <Link
-                  href={item.href}
-                  className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                    active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-
-                {isCustomers && (
-                  <div className="pl-6 space-y-0.5">
-                    <Link
-                      href="/customers?view=birthdays"
-                      className={`flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                        pathname.startsWith('/customers/')
-                          ? 'gb-sidebar-link-active'
-                          : 'gb-sidebar-link opacity-90'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Cake className="h-3.5 w-3.5 shrink-0" />
-                        <span>Details &amp; Birthdays</span>
-                      </span>
-                      {totalBdayCount > 0 && (
-                        <span className="rounded-full bg-rose-500 text-white px-1.5 py-0.2 text-[10px] font-bold">
-                          {totalBdayCount}
-                        </span>
-                      )}
-                    </Link>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 border-t border-current/10 space-y-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="group w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold gb-sidebar-link border border-current/15 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition"
-          >
-            <LogOut className="h-4 w-4 shrink-0 text-rose-500 group-hover:text-white transition" />
-            <span>Sign Out</span>
-          </button>
-          <div className="px-2 pt-1 text-[11px] opacity-70">
-            <p className="font-semibold">Inclusive 18% GST Engine</p>
-            <p className="mt-0.5">CGST 9% + SGST 9% Auto-Split</p>
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="no-print fixed inset-0 z-40 lg:hidden flex">
+      {/* On-Demand Slide-Out Navigation Sidebar (Desktop & Mobile — opens when Menu button is clicked) */}
+      {sidebarOpen && (
+        <div className="no-print fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-slate-900/50"
-            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 bg-slate-950/55 backdrop-blur-[1px]"
+            onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative w-64 h-full max-h-screen gb-sidebar flex flex-col z-50 overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-current/10 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <BrandLogo size="sm" />
-                <span className="font-extrabold text-sm">GLORY BIBLE</span>
+          <aside className="relative w-72 max-w-[85vw] h-full max-h-screen gb-sidebar flex flex-col z-50 overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-4 py-4 border-b border-current/10 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <BrandLogo size="md" />
+                <div className="min-w-0">
+                  <h1 className="text-base font-extrabold tracking-tight truncate">
+                    GLORY BIBLE
+                  </h1>
+                  <p className="text-[11px] opacity-75 leading-tight">
+                    Shop &amp; Customer GST
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                onClick={() => setMobileOpen(false)}
-                className="p-1 opacity-80 hover:opacity-100"
+                onClick={() => setSidebarOpen(false)}
+                className="rounded-lg p-1.5 opacity-80 hover:opacity-100 hover:bg-white/10 transition"
+                aria-label="Close navigation menu"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
+
             <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -263,27 +195,32 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                   <div key={item.href} className="space-y-1">
                     <Link
                       href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                      onClick={() => setSidebarOpen(false)}
+                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
                         active ? 'gb-sidebar-link-active' : 'gb-sidebar-link'
                       }`}
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className="h-4 w-4 shrink-0" />
                       <span>{item.label}</span>
                     </Link>
+
                     {isCustomers && (
-                      <div className="pl-6">
+                      <div className="pl-6 space-y-0.5">
                         <Link
                           href="/customers?view=birthdays"
-                          onClick={() => setMobileOpen(false)}
-                          className="flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium gb-sidebar-link opacity-90"
+                          onClick={() => setSidebarOpen(false)}
+                          className={`flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                            pathname.startsWith('/customers/')
+                              ? 'gb-sidebar-link-active'
+                              : 'gb-sidebar-link opacity-90'
+                          }`}
                         >
                           <span className="inline-flex items-center gap-2">
-                            <Cake className="h-3.5 w-3.5" />
+                            <Cake className="h-3.5 w-3.5 shrink-0" />
                             <span>Details &amp; Birthdays</span>
                           </span>
                           {totalBdayCount > 0 && (
-                            <span className="rounded-full bg-rose-500 text-white px-1.5 text-[10px] font-bold">
+                            <span className="rounded-full bg-rose-500 text-white px-1.5 py-0.2 text-[10px] font-bold">
                               {totalBdayCount}
                             </span>
                           )}
@@ -294,11 +231,12 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                 );
               })}
             </nav>
-            <div className="p-3 border-t border-current/10">
+
+            <div className="p-3 border-t border-current/10 space-y-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
-                  setMobileOpen(false);
+                  setSidebarOpen(false);
                   handleSignOut();
                 }}
                 className="group w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold gb-sidebar-link border border-current/15 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition"
@@ -306,6 +244,10 @@ export default function AppShell({ user, children, onCategoryCreated }) {
                 <LogOut className="h-4 w-4 shrink-0 text-rose-500 group-hover:text-white transition" />
                 <span>Sign Out</span>
               </button>
+              <div className="px-2 pt-1 text-[11px] opacity-70">
+                <p className="font-semibold">Inclusive 18% GST Engine</p>
+                <p className="mt-0.5">CGST 9% + SGST 9% Auto-Split</p>
+              </div>
             </div>
           </aside>
         </div>
@@ -313,16 +255,21 @@ export default function AppShell({ user, children, onCategoryCreated }) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        {/* Top Navigation Bar — scrolls naturally with page so top search & header move out of the way on scroll */}
+        {/* Top Navigation Bar — scrolls naturally with page */}
         <header className="no-print relative z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-              aria-label="Open menu"
+              onClick={() => setSidebarOpen(true)}
+              className="inline-flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-slate-800 shadow-sm transition"
+              aria-label="Open navigation menu"
+              title="Open Dashboard, Customers & Navigation Menu"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-5 w-5 text-slate-700" />
+              <BrandLogo size="sm" className="h-7 w-7 border" />
+              <span className="hidden sm:inline text-xs font-extrabold tracking-tight text-slate-900">
+                Menu
+              </span>
             </button>
 
             {/* Dynamic Categories Dropdown */}
